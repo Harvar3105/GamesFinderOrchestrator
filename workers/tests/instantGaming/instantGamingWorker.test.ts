@@ -3,6 +3,7 @@ import type { ConsumeMessage } from "amqplib";
 import { createOrchestratorListener } from "../../src/utils/orchestratorListener.js";
 import processInstantGamingTask from "../../src/instantGaming/processInstantGamingTask.js";
 import { config, redis, testChannel } from "../mocks/config.js";
+import logger from "../../src/utils/logger.js";
 import { GameOffer } from "../../src/utils/types/entities/gameOffer.js";
 import { eCurrency } from "../../src/utils/types/enums/eCurrency.js";
 import { eVendor } from "../../src/utils/types/enums/eVendor.js";
@@ -166,14 +167,17 @@ describe("instantGamingWorker", () => {
       expect(testChannel.nack).not.toHaveBeenCalled();
     });
 
-    it("leaves the message unacknowledged when the Redis write fails (current behavior)", async () => {
-      redis.rpush.mockRejectedValueOnce(new Error("Redis down"));
+    it("logs and nacks the message for redelivery when the Redis write fails", async () => {
+      const error = new Error("Redis down");
+      redis.rpush.mockRejectedValueOnce(error);
+      const msg = messageWith(JSON.stringify(BACKEND_TASK));
 
-      await expect(handleMessage(messageWith(JSON.stringify(BACKEND_TASK)))).rejects.toThrow("Redis down");
+      await handleMessage(msg);
 
       expect(testChannel.sendToQueue).not.toHaveBeenCalled();
       expect(testChannel.ack).not.toHaveBeenCalled();
-      expect(testChannel.nack).not.toHaveBeenCalled();
+      expect(testChannel.nack).toHaveBeenCalledWith(msg);
+      expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("Could not write to redis"), error);
     });
   });
 });

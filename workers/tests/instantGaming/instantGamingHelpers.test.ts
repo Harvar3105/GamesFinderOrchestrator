@@ -135,8 +135,7 @@ describe("checkIfPCGameIG", () => {
     expect(checkIfPCGameIG(buildInstantGamingPage({ title: null }))).toBe(false);
   });
 
-  // FIXME: "pc" is matched as a substring, so non-PC titles that contain it are accepted.
-  it("accepts a console product whose name contains 'pc' (current behavior)", () => {
-    expect(checkIfPCGameIG(buildInstantGamingPage({ title: "Upcycle Tycoon - Xbox One" }))).toBe(true);
+  it("matches 'pc' only as a whole word, so console products containing it are rejected", () => {
+    expect(checkIfPCGameIG(buildInstantGamingPage({ title: "Upcycle Tycoon - Xbox One" }))).toBe(false);
   });
 });

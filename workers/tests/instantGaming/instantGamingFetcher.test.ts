@@ -116,13 +116,14 @@ describe("fetchInstantGamingOffer", () => {
       expect(getOfferIdMock).toHaveBeenNthCalledWith(2, { vendorId: "7741" }, eVendor.InstatnGaming);
     });
 
-    // FIXME: when the offer exists but both id lookups fail, the offer is returned with a null id.
-    it("returns an offer with a null id when both lookups fail (current behavior)", async () => {
+    it("throws a retryable error when the offer exists but both id lookups fail", async () => {
       checkGameOfferExistsMock.mockResolvedValue(true);
 
-      const offer = await fetchInstantGamingOffer(VENDOR_ID);
-
-      expect(offer.id).toBeNull();
+      await expect(fetchInstantGamingOffer(VENDOR_ID)).rejects.toMatchObject({
+        name: "HttpStatusError",
+        status: 500,
+      });
+      expect(getOfferIdMock).toHaveBeenCalledTimes(2);
     });
 
     it("throws a retryable error instead of generating a new id when the existence check fails", async () => {

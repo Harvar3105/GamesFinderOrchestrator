@@ -66,7 +66,8 @@ describe("processInstantGamingTaskIds", () => {
     const result = await processInstantGamingTaskIds([1, 2, 3], eCurrency.USD, "http://proxy.test:8080");
 
     expect(result.processed.map(o => o.vendorsGameId)).toEqual(["1", "2", "3"]);
-    expect(result.unprocessed).toEqual([]);
+    expect(result.retryable).toEqual([]);
+    expect(result.failed).toEqual([]);
     expect(fetchOfferMock.mock.calls).toEqual([
       [1, eCurrency.USD, "http://proxy.test:8080"],
       [2, eCurrency.USD, "http://proxy.test:8080"],
@@ -74,14 +75,26 @@ describe("processInstantGamingTaskIds", () => {
     ]);
   });
 
-  it("collects HTTP failures as unprocessed with their reason and continues", async () => {
-    const error = new HttpStatusError(429, "Too many requests");
+  it.each([429, 500, 503, 504])("collects HTTP %i as retryable with its reason and continues", async status => {
+    const error = new HttpStatusError(status, "Transient failure");
     scriptFetchOutcomes({ 2: [error] });
 
     const result = await processInstantGamingTaskIds([1, 2, 3]);
 
     expect(result.processed.map(o => o.vendorsGameId)).toEqual(["1", "3"]);
-    expect(result.unprocessed).toEqual([{ id: 2, reason: error }]);
+    expect(result.retryable).toEqual([{ id: 2, reason: error }]);
+    expect(result.failed).toEqual([]);
+  });
+
+  it("collects non-retryable HTTP failures such as 404 as failed", async () => {
+    const error = new HttpStatusError(404, "Not found");
+    scriptFetchOutcomes({ 2: [error] });
+
+    const result = await processInstantGamingTaskIds([1, 2]);
+
+    expect(result.processed.map(o => o.vendorsGameId)).toEqual(["1"]);
+    expect(result.retryable).toEqual([]);
+    expect(result.failed).toEqual([{ id: 2, reason: error }]);
   });
 
   it("drops offers with wrong data without retrying them", async () => {
@@ -90,22 +103,22 @@ describe("processInstantGamingTaskIds", () => {
     const result = await processInstantGamingTaskIds([1, 2]);
 
     expect(result.processed.map(o => o.vendorsGameId)).toEqual(["1"]);
-    expect(result.unprocessed).toEqual([]);
+    expect(result.retryable).toEqual([]);
+    expect(result.failed).toEqual([]);
   });
 
-  // FIXME: unexpected errors (e.g. a TypeError from a bug) are dropped silently, without a log entry.
-  it("drops unexpected errors silently (current behavior)", async () => {
-    scriptFetchOutcomes({ 1: [new TypeError("Cannot read properties of undefined")] });
+  it("logs unexpected errors and reports them as failed without retrying", async () => {
+    const error = new TypeError("Cannot read properties of undefined");
+    scriptFetchOutcomes({ 1: [error] });
 
     const result = await processInstantGamingTaskIds([1]);
 
-    expect(result).toEqual({ processed: [], unprocessed: [] });
-    expect(logger.error).not.toHaveBeenCalled();
-    expect(logger.warn).not.toHaveBeenCalled();
+    expect(result).toEqual({ processed: [], retryable: [], failed: [{ id: 1, reason: error.message }] });
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("Unexpected error while processing offer 1"), error);
   });
 
   it("returns empty results for an empty id list", async () => {
-    expect(await processInstantGamingTaskIds([])).toEqual({ processed: [], unprocessed: [] });
+    expect(await processInstantGamingTaskIds([])).toEqual({ processed: [], retryable: [], failed: [] });
     expect(fetchOfferMock).not.toHaveBeenCalled();
   });
 });
@@ -179,16 +192,15 @@ describe("processInstantGamingTask", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  // FIXME: every HttpStatusError is retried after the full cooldown, including 404 for IDs that do not exist
-  // in the catalog. A single missing id in a batch delays the whole task by cooldownMs.
-  it("waits the full cooldown to retry a 404 (current behavior)", async () => {
-    scriptFetchOutcomes({ 1: [new HttpStatusError(404, "Not found"), new HttpStatusError(404, "Not found")] });
+  it("does not wait or retry a 404 and logs it as failed", async () => {
+    const error = new HttpStatusError(404, "Not found");
+    scriptFetchOutcomes({ 1: [error] });
 
-    const resultPromise = processInstantGamingTask(buildTask([1]), {});
-    await vi.advanceTimersByTimeAsync(config.cooldownMs);
-    const result = await resultPromise;
+    const result = await processInstantGamingTask(buildTask([1, 2]), {});
 
-    expect(result).toEqual([]);
+    expect(result.map(o => o.vendorsGameId)).toEqual(["2"]);
     expect(fetchOfferMock).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("Offer 1 could not be processed for task task-1"), error);
   });
 });

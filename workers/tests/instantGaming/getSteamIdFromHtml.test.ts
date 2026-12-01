@@ -21,9 +21,8 @@ describe("getVendorsGameNameFromHtml", () => {
     expect(getVendorsGameNameFromHtml(buildInstantGamingPage({ title: null }))).toBeNull();
   });
 
-  // FIXME: innerHTML keeps HTML entities, so "&" comes back as "&amp;". textContent would return the plain title.
-  it("returns HTML-encoded entities in the title (current behavior)", () => {
-    expect(getVendorsGameNameFromHtml(buildInstantGamingPage({ title: "Ratchet & Clank - PC" }))).toBe("Ratchet &amp; Clank - PC");
+  it("decodes HTML entities in the title", () => {
+    expect(getVendorsGameNameFromHtml(buildInstantGamingPage({ title: "Ratchet & Clank - PC" }))).toBe("Ratchet & Clank - PC");
   });
 });
 
