@@ -11,7 +11,7 @@ public sealed record GetCatalogPageRequest
   [Range(1, int.MaxValue)]
   public int Page { get; init; } = 1;
 
-  [Range(1, int.MaxValue)]
+  [Range(1, 100)]
   public int PageSize { get; init; } = 20;
 
   // Prices are compared and filtered only among offers in this currency; there is no conversion by design.
