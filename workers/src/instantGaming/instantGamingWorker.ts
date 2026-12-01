@@ -35,7 +35,7 @@ async function startInstantGamingWorker() {
         await finishTask(channel, msg, task);
         logger.info(`✅InstantGaming task ${task.taskId} done, created ${data.length} offers.`);
       } catch (err) {
-        logger.crit("Could not write to redis. Check logs!", err);
+        logger.error("❌Could not write to redis. Check logs!", err);
         channel.nack(msg);
       }
     }
@@ -55,5 +55,7 @@ async function finishTask(channel: Channel, msg: ConsumeMessage, task: InstantGa
   channel.ack(msg);
 }
 
-// FIXME: winston's default (npm) levels have no "crit", so logger.crit is undefined and startup errors are not logged.
-startInstantGamingWorker().catch(logger.crit);
+startInstantGamingWorker().catch(err => {
+  logger.error("❌InstantGaming worker failed to start", err);
+  process.exit(1);
+});

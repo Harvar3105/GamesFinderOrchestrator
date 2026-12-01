@@ -64,4 +64,7 @@ async function saveDataToRedis(redisKey: string, games: Game[], offers: GameOffe
   }
 }
 
-startSteamWorker().catch(logger.crit);
+startSteamWorker().catch(err => {
+  logger.error("❌Steam worker failed to start", err);
+  process.exit(1);
+});
