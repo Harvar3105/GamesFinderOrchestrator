@@ -14,6 +14,8 @@ export default async function processInstantGamingTask(task: InstantGamingTask, 
   let pendingRetry = firstAttempt.retryable;
 
   if (pendingRetry.length > 0) {
+    // TODO: honor the Retry-After header on 429/503 responses (store it in HttpStatusError) instead of always waiting
+    // the full cooldownMs, and use a shorter delay for 5xx and timeouts.
     await new Promise(res => setTimeout(res, config.cooldownMs));
     const secondAttempt = await processInstantGamingTaskIds(pendingRetry.map(item => item.id), task.currency, task.proxy);
     totalProcessed = [...totalProcessed, ...secondAttempt.processed];
