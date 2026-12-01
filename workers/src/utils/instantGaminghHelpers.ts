@@ -62,7 +62,10 @@ export function getCanonicalIGurl(root: Document | Element | null | undefined): 
 
 export function checkIfPCGameIG(html: string): boolean {
   var name = getVendorsGameNameFromHtml(html);
-  // FIXME: "pc" is matched as a substring, so non-PC titles such as "Upcycle ... - Xbox One" pass the check.
-  if (name?.toLocaleLowerCase().includes("pc")) return true;
-  return false;
+  // TODO: detect the platform from the page's platform/activation elements instead of the title. The title check is
+  // fragile and cannot represent multi-platform offers (e.g. Microsoft Store keys valid on PC and Xbox, or the
+  // Xbox One / Series X|S split). Distinguish devices (PC, Xbox, PlayStation, Switch) from activation stores (Steam,
+  // EA, Ubisoft, Microsoft Store, ...), store the devices as a set on GameOffer (e.g. `platforms: ePlatform[]`)
+  // and treat an offer as PC when the set includes PC. Unrecognized platforms should be logged, not accepted.
+  return name ? /\bpc\b/i.test(name) : false;
 }
