@@ -34,11 +34,11 @@ Project references: `API → all other projects`; `Services → Domain, Publishe
 | Project | Contents |
 |---|---|
 | **API** | `Program.cs` — DI, JWT, CORS, Swagger, consumers registered as hosted services. Controllers plus request/response contracts in `Controllers/Contracts/{Steam,InstantGaming,UserData,Games,GameOffers}`. |
-| **Domain** | Entities (`Entity`, `Game`, `GameOffer`, `UserData`), tasks (`ScrapeTask`, `SteamScrapeTask`, `InstantGamingScrapeTask`), enums (`ECurrency`, `EVendor`, `ESort`, `EPriceCompare`, `EWishlistSyncStatus`), `PaginationFilterDto`, options (`SteamOptions`, `WorkersOptions`, `CacheOptions`), all interfaces. |
+| **Domain** | Entities (`Entity`, `Game`, `GameOffer`, `Price`, `GameOfferPriceRecord`, `UserData`), tasks (`ScrapeTask`, `SteamScrapeTask`, `InstantGamingScrapeTask`), enums (`ECurrency`, `EVendor`, `EActivationPlatform`, `EDevice`, `ERegion`, `ESort`, `EPriceCompare`, `EWishlistSyncStatus`), `PaginationFilterDto`, options (`SteamOptions`, `WorkersOptions`, `CacheOptions`), all interfaces. |
 | **Publisher** | `PublisherFactory` (maps task type → queue), `WorkerPublisher<T>`, `RabbitMQ/` (config, publisher), `Redis/` (`RedisConfig`, `RedisCacheDB` — Newtonsoft.Json wrapper). |
-| **Consumers** | `Consumer<TResult>` base class: consumes a results queue, loads items from Redis, calls `SaveToDatabaseAsync`, deletes the key, acks (nack with requeue on error). `SteamWorkerConsumer` reads `<key>:games` and `<key>:offers`; `InstantGamingWorkersConsumer` reads `<key>` (list of `GameOffer`). |
-| **Repositories** | `Repository<T>` — generic CRUD over `IMongoCollection`. Collections: `games`, `game_offers`, `users_data`. `FilteredRepository` — read-only queries across `games` and `game_offers` (filters, sorting and paging by offer prices). `MongoIndexInitializer` — hosted service, the single place where indexes of all collections are defined; created on startup, registered before the consumers. `MongoDBSettings`. |
-| **Services** | `ApplicationServices/` — `VendorsService<T>` (base), `SteamService`, `InstantGamingService`: task publishing. `DomainServices/` — `GamesWithOffersService` (games joined with offers, paging and filters), `Service<T,R>` (generic repository wrapper, currently unused). |
+| **Consumers** | `Consumer<TResult>` base class: consumes a results queue, loads items from Redis, calls `SaveToDatabaseAsync` (both consumers save through `IScrapeResultsService`), deletes the key, acks (nack with requeue on error). `SteamWorkerConsumer` reads `<key>:games` and `<key>:offers`; `InstantGamingWorkersConsumer` reads `<key>` (list of `GameOffer`). |
+| **Repositories** | `Repository<T>` — generic CRUD over `IMongoCollection`. Collections: `games`, `game_offers`, `game_offer_price_history`, `users_data`. `FilteredRepository` — read-only queries across `games` and `game_offers` (filters, sorting and paging by offer prices). `MongoIndexInitializer` — hosted service, the single place where indexes of all collections are defined; created on startup, registered before the consumers. `MongoDBSettings`. |
+| **Services** | `ApplicationServices/` — `VendorsService<T>` (base), `SteamService`, `InstantGamingService`: task publishing. `DomainServices/` — `GamesWithOffersService` (games joined with offers, paging and filters), `ScrapeResultsService` (stores worker results: merges prices by currency, records price changes), `Service<T,R>` (generic repository wrapper, currently unused). |
 | **Utils** | `Annotations/MinimumInstantGamingId` — validation attribute (currently checks only that the value is an int). |
 
 ### Endpoints (`api/[controller]`)
@@ -53,10 +53,11 @@ GET endpoints without `[Authorize]` are used by the workers. With `Security:Requ
 
 ### Data model
 
-- `Game` — Steam-centric record (`steam_id`, SteamSpy metadata in `store_metadata`). `Offers` is `[BsonIgnore]` and is loaded from `game_offers` by `game_id`. `normalized_name` (indexed) is derived from `name` by `GameNameNormalizer` (lowercase words, punctuation removed) on every write; the index is created on API startup by `MongoIndexInitializer`. Documents written before the field existed are not backfilled.
-- `GameOffer` — a single vendor's offer: `vendor`, `vendors_game_id`, `amount`, `currency`, `available`.
+- `Game` — Steam-centric record (`steam_id`, SteamSpy metadata in `store_metadata`, `initial_prices` — base Steam prices, one per currency, merged on save like offer prices). `Offers` is `[BsonIgnore]` and is loaded from `game_offers` by `game_id`. `normalized_name` (indexed) is derived from `name` by `GameNameNormalizer` (lowercase words, punctuation removed) on every write; the index is created on API startup by `MongoIndexInitializer`. Documents written before the field existed are not backfilled.
+- `GameOffer` — a single vendor's offer: `vendor`, `vendors_game_id`, `available`, `prices` (current price per currency: `currency`, `amount`, `updated_at` — the scrape time set by the worker), `activation_platform`, `devices` (empty when unknown), `activation_region` (coarse regions, `Unknown` by default). Identity is `(vendor, vendors_game_id)` (unique index): a game can have several offers of one vendor. `ScrapeResultsService` resolves the stored offer by this pair, keeps its Id and merges the scraped prices into the stored ones, since a worker scrapes one currency at a time.
+- `game_offer_price_history` — `GameOfferPriceRecord` (`offer_id`, `currency`, `amount`, `available`, `observed_at`), written only when a price is new or its amount or the offer availability changed. It is written before the offer; the unique index `(offer_id, currency, observed_at)` makes a retried consumer message idempotent without transactions.
 - `UserData` — project-specific user data; `Id` is the `sub` from the Identity Server (identity, email and roles are not stored here). Holds the linked `steam_id64`, the synced Steam wishlist (`steam_wishlist`, overwritten on every sync), user-hidden games (`hidden_steam_ids`, survive a sync), sync status and preferences (currency, region). `UserDataRepository` changes it through partial upserts so a sync does not overwrite user edits; bulk operations are disabled in `IUserDataRepository`.
-- Ids are `Guid`s stored as strings in MongoDB; `ECurrency` and `EVendor` are stored as strings.
+- Ids are `Guid`s stored as strings in MongoDB; all enums are stored as strings; amounts are stored as `Decimal128`.
 - Workers generate Ids (uuid v4) or reuse existing ones obtained from the backend; consumers upsert by Id.
 
 ### Configuration
@@ -111,6 +112,8 @@ Each worker is a separate process: `npm run steam` / `npm run instantgaming` (in
 ## Known issues
 
 - `Game/getCatalogPage` has no upper bound on `pageSize`, and neither it nor `Game/searchByName` has a minimum query length. Both use an unanchored case-insensitive regex (collection scan); `getCatalogPage` runs it twice (count + page) inside the `FilteredRepository` aggregation. Limits have to be chosen after measuring response time and load on production-sized data.
+- Prices are keyed by currency only. Steam prices of one currency may differ between storefront regions (e.g. USD in the US and in Latin America), so a storefront region has to be added to `Price` once such regions are scraped.
+- The workers still send the old offer and game shape (`amount`/`currency`, `initialPrice`/`initialCurrency`, no platform or region), so the backend stores offers without prices until they are updated. The game id lookups of `GameOffer/exists` and `GameOffer/getOfferId` are ambiguous and are to be removed together with that update.
 
 ## Conventions
 

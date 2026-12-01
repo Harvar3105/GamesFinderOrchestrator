@@ -102,7 +102,7 @@ public class GamesWithOffersService : IGamesWithOffersService
     {
       var offers = offersByGame?.GetValueOrDefault(game.Id) ?? [];
       game.Offers = offers
-        .Where(o => o.Currency == currency && (!vendor.HasValue || o.Vendor == vendor.Value))
+        .Where(o => o.GetPrice(currency) is not null && (!vendor.HasValue || o.Vendor == vendor.Value))
         .ToList();
     }
   }

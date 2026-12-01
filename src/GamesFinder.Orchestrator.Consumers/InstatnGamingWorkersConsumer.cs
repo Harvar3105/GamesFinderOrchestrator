@@ -3,7 +3,7 @@ using GamesFinder.Orchestrator.Publisher.Redis;
 using Microsoft.Extensions.Logging;
 using GamesFinder.Orchestrator.Domain.Classes.Entities;
 using Microsoft.Extensions.DependencyInjection;
-using GamesFinder.Orchestrator.Domain.Interfaces.Repositories;
+using GamesFinder.Orchestrator.Domain.Interfaces.DomainServices;
 
 
 namespace GamesFinder.Orchestrator.Consumers;
@@ -21,7 +21,7 @@ public class InstantGamingWorkersConsumer : Consumer<GameOffer>
 
   protected override async Task SaveToDatabaseAsync(IServiceScope scope, List<GameOffer> items)
   {
-    var repo = scope.ServiceProvider.GetRequiredService<IGameOfferRepository>();
-    await repo.SaveManyAsync(items);
+    var scrapeResults = scope.ServiceProvider.GetRequiredService<IScrapeResultsService>();
+    await scrapeResults.SaveOffersAsync(items);
   }
 }

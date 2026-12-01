@@ -9,6 +9,7 @@ public interface IGameOfferRepository : IRepository<GameOffer>
 	Task<Dictionary<Guid, List<GameOffer>>?> GetByGameIdManyAsync(IEnumerable<Guid> gameIds);
 	Task<ICollection<GameOffer>?> GetByVendorAsync(EVendor vendor);
 	Task<GameOffer?> GetByVendorsIdAsync(string vendorsGameId, EVendor vendor);
+	Task<ICollection<GameOffer>> GetByVendorsIdsAsync(IEnumerable<string> vendorsGameIds, EVendor vendor);
 	Task<Guid?> GetOfferIdByVendorsIdAsync(string vendorsGameId, EVendor vendor);
 	Task<bool> ExistsByVendorsIdAsync(string vendorsGameId, EVendor vendor);
 	Task<bool> ExistsByGameIdAsync(Guid gameId, EVendor vendor);

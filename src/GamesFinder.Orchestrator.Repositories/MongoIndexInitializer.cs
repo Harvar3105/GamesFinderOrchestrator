@@ -19,6 +19,9 @@ public class MongoIndexInitializer(IServiceScopeFactory scopeFactory, ILogger<Mo
     var database = scope.ServiceProvider.GetRequiredService<IMongoDatabase>();
 
     await CreateGameIndexesAsync(database.GetCollection<Game>(GameRepository.CollectionName), cancellationToken);
+    await CreateGameOfferIndexesAsync(database.GetCollection<GameOffer>(GameOfferRepository.CollectionName), cancellationToken);
+    await CreatePriceHistoryIndexesAsync(
+      database.GetCollection<GameOfferPriceRecord>(GameOfferPriceHistoryRepository.CollectionName), cancellationToken);
 
     logger.LogInformation("✅ MongoDB indexes ensured");
   }
@@ -30,6 +33,33 @@ public class MongoIndexInitializer(IServiceScopeFactory scopeFactory, ILogger<Mo
     await games.Indexes.CreateOneAsync(new CreateIndexModel<Game>(
       Builders<Game>.IndexKeys.Ascending(Game.NormalizedNameElement),
       new CreateIndexOptions { Name = Game.NormalizedNameElement }),
+      cancellationToken: cancellationToken);
+  }
+
+  // The unique index defines the offer identity. Its creation fails while the collection holds duplicates.
+  private static async Task CreateGameOfferIndexesAsync(IMongoCollection<GameOffer> offers, CancellationToken cancellationToken)
+  {
+    var keys = Builders<GameOffer>.IndexKeys;
+    await offers.Indexes.CreateManyAsync(
+    [
+      new CreateIndexModel<GameOffer>(
+        keys.Ascending(GameOffer.VendorElement).Ascending(GameOffer.VendorsGameIdElement),
+        new CreateIndexOptions { Name = "vendor_vendors_game_id", Unique = true }),
+      new CreateIndexModel<GameOffer>(
+        keys.Ascending(GameOffer.GameIdElement),
+        new CreateIndexOptions { Name = GameOffer.GameIdElement }),
+    ], cancellationToken);
+  }
+
+  // The unique index makes repeated saves of the same scrape result idempotent.
+  private static async Task CreatePriceHistoryIndexesAsync(IMongoCollection<GameOfferPriceRecord> history, CancellationToken cancellationToken)
+  {
+    await history.Indexes.CreateOneAsync(new CreateIndexModel<GameOfferPriceRecord>(
+      Builders<GameOfferPriceRecord>.IndexKeys
+        .Ascending(GameOfferPriceRecord.OfferIdElement)
+        .Ascending(GameOfferPriceRecord.CurrencyElement)
+        .Ascending(GameOfferPriceRecord.ObservedAtElement),
+      new CreateIndexOptions { Name = "offer_id_currency_observed_at", Unique = true }),
       cancellationToken: cancellationToken);
   }
 }

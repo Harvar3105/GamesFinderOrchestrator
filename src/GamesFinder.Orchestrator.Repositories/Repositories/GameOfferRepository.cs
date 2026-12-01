@@ -9,7 +9,9 @@ namespace GamesFinder.Orchestrator.Repositories.Repositories;
 
 public class GameOfferRepository : Repository<GameOffer>, IGameOfferRepository
 {
-  public GameOfferRepository(IMongoDatabase database, ILogger<Repository<GameOffer>> logger) : base(database, "game_offers", logger)
+  public const string CollectionName = "game_offers";
+
+  public GameOfferRepository(IMongoDatabase database, ILogger<Repository<GameOffer>> logger) : base(database, CollectionName, logger)
   {
   }
 
@@ -27,6 +29,8 @@ public class GameOfferRepository : Repository<GameOffer>, IGameOfferRepository
       .AnyAsync();
   }
 
+  // TODO: Lookups by game id are ambiguous: a game can have several offers of one vendor (regions, platforms).
+  // Remove them (here and in GameOfferController) once the workers look offers up by vendor id only.
   public async Task<bool> ExistsByGameIdAsync(Guid gameId, EVendor vendor)
   {
     return await _collection
@@ -40,7 +44,7 @@ public class GameOfferRepository : Repository<GameOffer>, IGameOfferRepository
     var filterBuilder = Builders<GameOffer>.Filter;
     var filter = filterBuilder.Eq(offer => offer.GameId, gameId);
     if (currency is { } requiredCurrency)
-      filter &= filterBuilder.Eq(offer => offer.Currency, requiredCurrency);
+      filter &= filterBuilder.ElemMatch(offer => offer.Prices, price => price.Currency == requiredCurrency);
     if (isAvailable is { } requiredAvailability)
       filter &= filterBuilder.Eq(offer => offer.Available, requiredAvailability);
 
@@ -77,6 +81,19 @@ public class GameOfferRepository : Repository<GameOffer>, IGameOfferRepository
       .FirstOrDefaultAsync();
   }
 
+  public async Task<ICollection<GameOffer>> GetByVendorsIdsAsync(IEnumerable<string> vendorsGameIds, EVendor vendor)
+  {
+    var idList = vendorsGameIds.Distinct().ToList();
+    if (idList.Count == 0) return [];
+
+    var filter = Builders<GameOffer>.Filter.And(
+      Builders<GameOffer>.Filter.Eq(offer => offer.Vendor, vendor),
+      Builders<GameOffer>.Filter.In(offer => offer.VendorsGameId, idList)
+    );
+
+    return await _collection.Find(filter).ToListAsync();
+  }
+
   public async Task<ICollection<GameOffer>?> GetByVendorAsync(EVendor vendor)
   {
     return await _collection
@@ -109,15 +126,15 @@ public class GameOfferRepository : Repository<GameOffer>, IGameOfferRepository
     {
       var filter = Builders<GameOffer>.Filter.And(
         Builders<GameOffer>.Filter.Eq(offer => offer.GameId, gameId),
-        Builders<GameOffer>.Filter.Eq(offer => offer.Currency, currency),
-        Builders<GameOffer>.Filter.Ne(offer => offer.Amount, null)
+        Builders<GameOffer>.Filter.ElemMatch(offer => offer.Prices, price => price.Currency == currency)
       );
 
-      return await _collection
+      var prices = await _collection
         .Find(filter)
-        .SortBy(offer => offer.Amount)
-        .Project(offer => offer.Amount)
-        .FirstOrDefaultAsync();
+        .Project(offer => offer.Prices)
+        .ToListAsync();
+
+      return MinimalAmount(prices.SelectMany(offerPrices => offerPrices), currency);
     }
     catch (Exception ex)
     {
@@ -204,20 +221,19 @@ public class GameOfferRepository : Repository<GameOffer>, IGameOfferRepository
     {
       var filter = Builders<GameOffer>.Filter.And(
         Builders<GameOffer>.Filter.In(offer => offer.GameId, idList),
-        Builders<GameOffer>.Filter.Eq(offer => offer.Currency, currency),
-        Builders<GameOffer>.Filter.Ne(offer => offer.Amount, null)
+        Builders<GameOffer>.Filter.ElemMatch(offer => offer.Prices, price => price.Currency == currency)
       );
       if (vendor.HasValue)
         filter &= Builders<GameOffer>.Filter.Eq(offer => offer.Vendor, vendor.Value);
 
-      var prices = await _collection
+      var offerPrices = await _collection
         .Find(filter)
-        .Project(offer => new { offer.GameId, offer.Amount })
+        .Project(offer => new { offer.GameId, offer.Prices })
         .ToListAsync();
 
-      var minimalByGame = prices
+      var minimalByGame = offerPrices
         .GroupBy(p => p.GameId)
-        .ToDictionary(g => g.Key, g => g.Min(p => p.Amount));
+        .ToDictionary(g => g.Key, g => MinimalAmount(g.SelectMany(p => p.Prices), currency));
 
       return idList
         .Select(id => (id, minimalByGame.GetValueOrDefault(id)))
@@ -228,5 +244,13 @@ public class GameOfferRepository : Repository<GameOffer>, IGameOfferRepository
       _logger.LogError(ex, "Error getting minimal offer prices for games");
       return idList.Select(id => (id, (decimal?)null)).ToList();
     }
+  }
+
+  private static decimal? MinimalAmount(IEnumerable<Price> prices, ECurrency currency)
+  {
+    return prices
+      .Where(price => price.Currency == currency)
+      .Select(price => (decimal?)price.Amount)
+      .Min();
   }
 }

@@ -1,5 +1,4 @@
 ﻿using System.Text.Json.Serialization;
-using GamesFinder.Orchestrator.Domain.Enums;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
@@ -42,11 +41,9 @@ public class Game(
   public List<GameOffer> Offers { get; set; } = initialOffers ?? new();
   [BsonElement("is_released")]
   public bool IsReleased { get; set; }
-  [BsonElement("initial_price")]
-  // TODO: InitialPrice and currency should not be hardcoded.
-  public decimal? InitialPrice {get; set;}
-  [BsonElement("initial_currency")]
-  public ECurrency? InitialCurrency {get; set;}
+  // Base (non-discounted) prices in the main store (Steam), one per currency. Vendor offers are compared against them.
+  [BsonElement("initial_prices")]
+  public List<Price> InitialPrices { get; set; } = [];
   [BsonElement("store_metadata")]
   public GameStoreMetadata? StoreMetadata { get; set; } = storeMetadata;
 

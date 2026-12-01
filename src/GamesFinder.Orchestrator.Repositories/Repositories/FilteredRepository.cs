@@ -91,14 +91,14 @@ public class FilteredRepository : IFilteredRepository
     if (!filtersByOffers && !sortsByPrice)
       return stages;
 
+    const string priceCurrencyPath = $"{GameOffer.PricesElement}.{Price.CurrencyElement}";
     var offerMatch = new BsonDocument
     {
-      { "$expr", new BsonDocument("$eq", new BsonArray { "$game_id", "$$gameId" }) },
-      { "currency", currency.ToString() },
-      { "amount", new BsonDocument("$ne", BsonNull.Value) },
+      { "$expr", new BsonDocument("$eq", new BsonArray { $"${GameOffer.GameIdElement}", "$$gameId" }) },
+      { priceCurrencyPath, currency.ToString() },
     };
     if (filterDto.Vendor.HasValue)
-      offerMatch.Add("vendor", filterDto.Vendor.Value.ToString());
+      offerMatch.Add(GameOffer.VendorElement, filterDto.Vendor.Value.ToString());
 
     stages.Add(new BsonDocument("$lookup", new BsonDocument
     {
@@ -107,10 +107,12 @@ public class FilteredRepository : IFilteredRepository
       { "pipeline", new BsonArray
         {
           new BsonDocument("$match", offerMatch),
+          new BsonDocument("$unwind", $"${GameOffer.PricesElement}"),
+          new BsonDocument("$match", new BsonDocument(priceCurrencyPath, currency.ToString())),
           new BsonDocument("$group", new BsonDocument
           {
             { "_id", BsonNull.Value },
-            { "min", new BsonDocument("$min", new BsonDocument("$toDecimal", "$amount")) },
+            { "min", new BsonDocument("$min", $"${GameOffer.PricesElement}.{Price.AmountElement}") },
           }),
         }
       },

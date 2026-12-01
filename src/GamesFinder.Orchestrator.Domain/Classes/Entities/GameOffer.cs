@@ -1,47 +1,46 @@
-﻿using GamesFinder.Orchestrator.Domain.Enums;
+using GamesFinder.Orchestrator.Domain.Enums;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 namespace GamesFinder.Orchestrator.Domain.Classes.Entities;
 
-// TODO: Save new offers instead of updating? Will provide a history
-// TODO: [Crit] Specify the region of the offer (key activation region, e.g. Global/EU/RU). Offers for the same game
-// from different regions are not comparable by price and may not be activatable for the user.
+// A single vendor's offer. Its identity is (Vendor, VendorsGameId): a game can have several offers of one vendor,
+// e.g. keys for different regions or platforms.
 public class GameOffer : Entity
 {
-  [BsonElement("game_id")]
+  public const string GameIdElement = "game_id";
+  public const string VendorElement = "vendor";
+  public const string VendorsGameIdElement = "vendors_game_id";
+  public const string PricesElement = "prices";
+
+  [BsonElement(GameIdElement)]
   [BsonRepresentation(BsonType.String)]
   public Guid GameId { get; set; }
-  [BsonElement("vendors_game_id")]
-  public string VendorsGameId { get; set; }
-  [BsonElement("vendor")]
+  [BsonElement(VendorsGameIdElement)]
+  public string VendorsGameId { get; set; } = string.Empty;
+  [BsonElement(VendorElement)]
   public EVendor Vendor { get; set; }
   [BsonElement("vendors_url")]
-  public string VendorsUrl { get; set; }
+  public string VendorsUrl { get; set; } = string.Empty;
   [BsonElement("available")]
   public bool Available { get; set; }
-  // TODO: Create a price update history (amount, currency, availability and timestamp per update),
-  // e.g. a separate `game_offer_price_history` collection written on every offer update.
-  [BsonElement("amount")]
-  public decimal? Amount {get; set;}
-  [BsonElement("currency")]
-  public ECurrency? Currency {get; set;}
+  // Current prices, one per currency. Their changes are stored in the price history.
+  [BsonElement(PricesElement)]
+  public List<Price> Prices { get; set; } = [];
+  [BsonElement("activation_platform")]
+  public EActivationPlatform ActivationPlatform { get; set; } = EActivationPlatform.Unknown;
+  // Empty when the devices are unknown.
+  [BsonElement("devices")]
+  public List<EDevice> Devices { get; set; } = [];
+  [BsonElement("activation_region")]
+  public ERegion ActivationRegion { get; set; } = ERegion.Unknown;
   [BsonElement("offer_name")]
-  public string OfferName { get; set; }
+  public string OfferName { get; set; } = string.Empty;
 
-  public GameOffer(Guid gameId, EVendor vendor, string vendorsGameId, string vendorsUrl, decimal? amount, ECurrency? currency, string offerName, bool available = false)
-  {
-    GameId = gameId;
-    Vendor = vendor;
-    VendorsGameId = vendorsGameId;
-    VendorsUrl = vendorsUrl;
-    Available = available;
-    Amount = amount;
-    Currency = currency;
-    OfferName = offerName;
-  }
+  public Price? GetPrice(ECurrency currency) => Prices.FirstOrDefault(price => price.Currency == currency);
 
   public override string ToString()
   {
-    return "🫴:\n" + base.ToString() + $"GameID: {GameId}, Vendor: {Vendor}, VendorsGameId: {VendorsGameId},\nVendorsUrl: {VendorsUrl}, Available: {Available}, Amount: {Amount} {Currency}, Offer Name: {OfferName}\n";
+    var prices = string.Join(", ", Prices.Select(price => $"{price.Amount} {price.Currency}"));
+    return "🫴:\n" + base.ToString() + $"GameID: {GameId}, Vendor: {Vendor}, VendorsGameId: {VendorsGameId},\nVendorsUrl: {VendorsUrl}, Available: {Available}, Prices: [{prices}],\nPlatform: {ActivationPlatform}, Devices: [{string.Join(", ", Devices)}], Region: {ActivationRegion}, Offer Name: {OfferName}\n";
   }
 }

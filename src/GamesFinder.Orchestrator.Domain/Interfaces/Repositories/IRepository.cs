@@ -14,6 +14,7 @@ public interface IRepository<TEntity> where TEntity : Entity
 	Task<bool> UpdateAsync(TEntity entity);
 	Task<ICollection<TEntity>?> GetAllAsync();
 	Task<TEntity?> GetByIdAsync(Guid id);
+	Task<ICollection<TEntity>> GetManyByIdsAsync(IEnumerable<Guid> ids);
 	Task<bool> ExistsAsync(Guid id);
 	Task<long> CountAsync();
 	Task<ICollection<TEntity>?> GetPagedAsync(int page, int pageSize);
