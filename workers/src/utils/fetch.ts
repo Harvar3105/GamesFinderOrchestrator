@@ -36,6 +36,12 @@ export const FetchFailureStatus = {
   NetworkError: 503,
 } as const;
 
+const retryableStatuses = new Set([408, 429]);
+
+export function isRetryableStatus(status: number): boolean {
+  return retryableStatuses.has(status) || status >= 500;
+}
+
 const timeoutSystemErrorCodes = new Set(['ETIMEDOUT', 'ESOCKETTIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT']);
 
 function buildRequestOptions(timeoutMS: number, method: string = 'GET', proxy?: string) {

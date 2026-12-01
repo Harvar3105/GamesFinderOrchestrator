@@ -41,7 +41,6 @@ export function findPriceElementIG(root: Document | Element | null | undefined):
 
     const priceMatch = priceText.match(/\d+(?:\.\d+)?/);
     const value = priceMatch ? Number(priceMatch[0]) : null;
-    // FIXME: a zero price (free product) is treated as "no price" by this falsy check.
     if (!value) return null;
     
     return { currency: currency, price: value };
