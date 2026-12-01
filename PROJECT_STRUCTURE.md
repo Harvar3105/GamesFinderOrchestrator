@@ -75,6 +75,7 @@ Each worker is a separate process: `npm run steam` / `npm run instantgaming` (in
   - `WrongDataError` — response received but its content is invalid (malformed JSON, blank HTML, wrong platform, game not resolved). Not retried.
 - `steam/gameFetcher.ts` also throws `SkippedError` when there is nothing to create or update.
 - `backendUtils.ts` — HTTP helpers for backend lookups.
+- `utils/rejectFailedTask.ts` — failure policy shared by both workers: a task that throws (processing, Redis write) is nacked, requeued on the first failure and dropped with an error log when it fails again after redelivery (`fields.redelivered`). No dead-letter queue yet. The Steam worker clears the task Redis keys before processing, so a redelivered task does not duplicate batches of the failed attempt.
 - `utils/types/` — TypeScript mirrors of domain entities and type guards (`isGame`, `isGameOffer`).
 
 ### Steam (`steam/`)
@@ -105,7 +106,7 @@ Each worker is a separate process: `npm run steam` / `npm run instantgaming` (in
 - Workers: Vitest (`npm test`, `npm run test:watch` in `workers/`). Config in `workers/vitest.config.ts`; tests live in `workers/tests/` and are not compiled by `tsc`.
   - `tests/setup.ts` replaces `utils/config.js` (it connects to RabbitMQ/Redis on import) with `tests/mocks/config.ts` and silences the logger via `tests/mocks/logger.ts`. No test touches the network.
   - `tests/fixtures/instantGamingHtml.ts` builds InstantGaming product pages for jsdom.
-  - `tests/instantGaming/` covers the helpers, game linking, the offer fetcher, the retry logic (fake timers) and the queue message handler. Tests named "(current behavior)" pin known bugs that are marked with `FIXME` in the source.
+  - `tests/instantGaming/` covers the helpers, game linking, the offer fetcher, the retry logic (fake timers) and the queue message handler. `tests/steam/` covers the Steam queue message handler. Tests named "(current behavior)" pin known bugs that are marked with `FIXME` in the source.
 
 ## Known issues
 

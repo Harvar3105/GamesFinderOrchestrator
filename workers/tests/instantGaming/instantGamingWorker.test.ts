@@ -51,8 +51,8 @@ const BACKEND_TASK = {
   VendorsIds: [7741, "7742"],
 };
 
-function messageWith(content: string): ConsumeMessage {
-  return { content: Buffer.from(content), fields: {}, properties: {} } as unknown as ConsumeMessage;
+function messageWith(content: string, redelivered = false): ConsumeMessage {
+  return { content: Buffer.from(content), fields: { redelivered }, properties: {} } as unknown as ConsumeMessage;
 }
 
 describe("instantGamingWorker", () => {
@@ -156,18 +156,20 @@ describe("instantGamingWorker", () => {
       expect(testChannel.sendToQueue).not.toHaveBeenCalled();
     });
 
-    // FIXME: if processing or the Redis write throws, the message is neither acked nor nacked and stays unacked
-    // on the channel (prefetch 1 blocks the worker). amqplib does not await the handler, so the rejection is unhandled.
-    it("leaves the message unacknowledged when processing throws (current behavior)", async () => {
-      processTaskMock.mockRejectedValue(new Error("boom"));
+    it("requeues the message instead of throwing when processing fails", async () => {
+      const error = new Error("boom");
+      processTaskMock.mockRejectedValue(error);
+      const msg = messageWith(JSON.stringify(BACKEND_TASK));
 
-      await expect(handleMessage(messageWith(JSON.stringify(BACKEND_TASK)))).rejects.toThrow("boom");
+      await expect(handleMessage(msg)).resolves.toBeUndefined();
 
       expect(testChannel.ack).not.toHaveBeenCalled();
-      expect(testChannel.nack).not.toHaveBeenCalled();
+      expect(testChannel.nack).toHaveBeenCalledWith(msg, false, true);
+      expect(redis.rpush).not.toHaveBeenCalled();
+      expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("task-1 failed, requeueing it"), error);
     });
 
-    it("logs and nacks the message for redelivery when the Redis write fails", async () => {
+    it("requeues the message when the Redis write fails", async () => {
       const error = new Error("Redis down");
       redis.rpush.mockRejectedValueOnce(error);
       const msg = messageWith(JSON.stringify(BACKEND_TASK));
@@ -176,8 +178,20 @@ describe("instantGamingWorker", () => {
 
       expect(testChannel.sendToQueue).not.toHaveBeenCalled();
       expect(testChannel.ack).not.toHaveBeenCalled();
-      expect(testChannel.nack).toHaveBeenCalledWith(msg);
-      expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("Could not write to redis"), error);
+      expect(testChannel.nack).toHaveBeenCalledWith(msg, false, true);
+      expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("task-1 failed, requeueing it"), error);
+    });
+
+    it("drops a redelivered message that fails again so it does not loop forever", async () => {
+      const error = new Error("boom");
+      processTaskMock.mockRejectedValue(error);
+      const msg = messageWith(JSON.stringify(BACKEND_TASK), true);
+
+      await handleMessage(msg);
+
+      expect(testChannel.ack).not.toHaveBeenCalled();
+      expect(testChannel.nack).toHaveBeenCalledWith(msg, false, false);
+      expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("task-1 failed again after redelivery"), error);
     });
   });
 });
