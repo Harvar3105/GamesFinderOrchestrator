@@ -139,7 +139,9 @@ builder.Services.AddScoped<IGameRepository, GameRepository>();
 builder.Services.AddScoped<IGameOfferRepository, GameOfferRepository>();
 builder.Services.AddScoped<IFilteredRepository, FilteredRepository>();
 builder.Services.AddScoped<IUserDataRepository, UserDataRepository>();
+builder.Services.AddScoped<IGameOfferPriceHistoryRepository, GameOfferPriceHistoryRepository>();
 builder.Services.AddScoped<IGamesWithOffersService, GamesWithOffersService>();
+builder.Services.AddScoped<IScrapeResultsService, ScrapeResultsService>();
 builder.Services.AddScoped<ISteamService, SteamService>();
 builder.Services.AddScoped<IInstantGamingService, InstantGamingService>();
 
@@ -154,6 +156,9 @@ builder.Services.AddHostedService<InstantGamingWorkersConsumer>();
 
 BsonSerializer.RegisterSerializer(typeof(ECurrency), new EnumSerializer<ECurrency>(BsonType.String));
 BsonSerializer.RegisterSerializer(typeof(EVendor), new EnumSerializer<EVendor>(BsonType.String));
+BsonSerializer.RegisterSerializer(typeof(EActivationPlatform), new EnumSerializer<EActivationPlatform>(BsonType.String));
+BsonSerializer.RegisterSerializer(typeof(EDevice), new EnumSerializer<EDevice>(BsonType.String));
+BsonSerializer.RegisterSerializer(typeof(ERegion), new EnumSerializer<ERegion>(BsonType.String));
 
 builder.WebHost.ConfigureKestrel(options =>
 {

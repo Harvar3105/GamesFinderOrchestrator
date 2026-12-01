@@ -109,6 +109,16 @@ public abstract class Repository<T> : IRepository<T> where T : Entity
     return await _collection.Find(e => e.Id == id).FirstOrDefaultAsync();
   }
 
+  public virtual async Task<ICollection<T>> GetManyByIdsAsync(IEnumerable<Guid> ids)
+  {
+    var idList = ids.Distinct().ToList();
+    if (idList.Count == 0) return [];
+
+    return await _collection
+      .Find(Builders<T>.Filter.In(e => e.Id, idList))
+      .ToListAsync();
+  }
+
   public virtual async Task<bool> ExistsAsync(Guid id)
   {
     return await _collection.Find(e => e.Id == id).AnyAsync();
