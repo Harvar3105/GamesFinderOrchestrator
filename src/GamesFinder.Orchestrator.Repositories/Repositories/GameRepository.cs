@@ -1,4 +1,5 @@
 using GamesFinder.Orchestrator.Domain.Interfaces.Repositories;
+using GamesFinder.Orchestrator.Domain.Classes;
 using GamesFinder.Orchestrator.Domain.Classes.Entities;
 using GamesFinder.Orchestrator.Domain.Enums;
 using System.Text.RegularExpressions;
@@ -10,7 +11,9 @@ namespace GamesFinder.Orchestrator.Repositories.Repositories;
 
 public class GameRepository : Repository<Game>, IGameRepository
 {
-  public GameRepository(IMongoDatabase database, ILogger<GameRepository> logger) : base(database, "games", logger)
+  public const string CollectionName = "games";
+
+  public GameRepository(IMongoDatabase database, ILogger<GameRepository> logger) : base(database, CollectionName, logger)
   {
     
   }
@@ -31,44 +34,36 @@ public class GameRepository : Repository<Game>, IGameRepository
   }
 
 
+
+  // Exceptions are not swallowed: the workers treat 404 as "not stored" and do not retry it,
+  // so a database error must not look like a missing game.
   public async Task<bool> ExistsByAppNameAsync(string appName)
   {
-    try
-    {
-      var allProducts = (await _collection
-        .Find(_ => true)
-        .Project(p => p.Name)
-        .ToListAsync()).OrderBy(g => g.Length);
-
-      return allProducts.Any(name =>
-        appName.Contains(name, StringComparison.OrdinalIgnoreCase));
-    }
-    catch (Exception e)
-    {
-      _logger.LogError(e.Message);
-      return false;
-    }
+    var filter = BuildAppNameFilter(appName);
+    if (filter is null) return false;
+    return await _collection.Find(filter).AnyAsync();
   }
 
-  // TODO: Loads the whole `games` collection into memory on every call, and the InstantGaming
-  // worker calls it for each product without a Steam ID. Decide on a server-side approach:
-  // a normalized-name field with an index, a MongoDB text index, or a cached name lookup.
+  // Links a vendor title (e.g. an InstantGaming product name) to a stored game. A stored name matches
+  // when it equals a whole-word sequence of the title, so "Fe" does not match "Fear the Wolves".
+  // The most specific match wins: "Portal 2" over "Portal" for "Portal 2", then base games over DLCs.
   public async Task<Game?> GetByAppNameAsync(string appName)
   {
-    try
-    {
-      var allProducts = (await _collection
-        .Find(_ => true)
-        .ToListAsync())
-        .OrderBy(g => g.Name.Length);
+    var filter = BuildAppNameFilter(appName);
+    if (filter is null) return null;
 
-      return allProducts.FirstOrDefault(g => appName.Contains(g.Name, StringComparison.OrdinalIgnoreCase));
-    }
-    catch (Exception e)
-    {
-      _logger.LogError(e.Message);
-      return null;
-    }
+    var matches = await _collection.Find(filter).ToListAsync();
+    return matches
+      .OrderByDescending(g => g.NormalizedName.Length)
+      .ThenBy(g => g.IsDLC)
+      .FirstOrDefault();
+  }
+
+  private static FilterDefinition<Game>? BuildAppNameFilter(string appName)
+  {
+    var candidates = GameNameNormalizer.GetWordSequences(appName);
+    if (candidates.Count == 0) return null;
+    return Builders<Game>.Filter.In(Game.NormalizedNameElement, candidates);
   }
 
   // TODO: Implement FuzzySearch so names with typos or different word order are matched too

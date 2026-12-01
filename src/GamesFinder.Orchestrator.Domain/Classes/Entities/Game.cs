@@ -1,4 +1,5 @@
-﻿using GamesFinder.Orchestrator.Domain.Enums;
+﻿using System.Text.Json.Serialization;
+using GamesFinder.Orchestrator.Domain.Enums;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
@@ -14,8 +15,16 @@ public class Game(
   Game.GameStoreMetadata? storeMetadata = null
   ) : Entity
 {
+  public const string NormalizedNameElement = "normalized_name";
+
   [BsonElement("name")]
   public string Name { get; set; } = name;
+
+  // Derived from Name on every write and indexed; used to link vendor titles to stored games.
+  // Read-only, so it is skipped on deserialization.
+  [BsonElement(NormalizedNameElement)]
+  [JsonIgnore]
+  public string NormalizedName => GameNameNormalizer.Normalize(Name);
 
   [BsonElement("steam_url")]
   public string? SteamURL { get; set; } = steamUrl;

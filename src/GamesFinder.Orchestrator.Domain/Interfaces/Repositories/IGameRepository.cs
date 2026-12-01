@@ -14,4 +14,4 @@ public interface IGameRepository : IRepository<Game>
 	Task<IEnumerable<long>> GetAllSteamIdsAsync();
 	Task<int> GetTotalGamesCountAsync();
 	Task<List<string>> GetDistinctTagsAsync();
-}
+	}

@@ -147,6 +147,7 @@ builder.Services.AddSingleton<RedisCacheDB>();
 builder.Services.AddSingleton<IBrockerPublisher, RabbitMqPublisher>();
 builder.Services.AddSingleton<PublisherFactory>();
 
+builder.Services.AddHostedService<MongoIndexInitializer>();
 builder.Services.AddHostedService<SteamWorkerConsumer>();
 builder.Services.AddHostedService<InstantGamingWorkersConsumer>();
 
