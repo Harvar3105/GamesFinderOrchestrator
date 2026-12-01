@@ -103,14 +103,18 @@ public class GameOfferRepository : Repository<GameOffer>, IGameOfferRepository
     return id == Guid.Empty ? null : id;
   }
 
-  // FIXME: offers without a price (amount = null) are not excluded, and MongoDB sorts null first, so the result is
-  // null whenever the game has such an offer in this currency. GetMinimalOfferPriceManyAsync filters them out.
   public async Task<decimal?> GetMinimalOfferPrice(Guid gameId, ECurrency currency)
   {
     try
     {
+      var filter = Builders<GameOffer>.Filter.And(
+        Builders<GameOffer>.Filter.Eq(offer => offer.GameId, gameId),
+        Builders<GameOffer>.Filter.Eq(offer => offer.Currency, currency),
+        Builders<GameOffer>.Filter.Ne(offer => offer.Amount, null)
+      );
+
       return await _collection
-        .Find(offer => offer.Currency == currency && offer.GameId.Equals(gameId))
+        .Find(filter)
         .SortBy(offer => offer.Amount)
         .Project(offer => offer.Amount)
         .FirstOrDefaultAsync();

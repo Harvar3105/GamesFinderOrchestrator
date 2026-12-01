@@ -110,7 +110,6 @@ Each worker is a separate process: `npm run steam` / `npm run instantgaming` (in
 ## Known issues
 
 - `Game/getCatalogPage` has no upper bound on `pageSize`, and neither it nor `Game/searchByName` has a minimum query length. Both use an unanchored case-insensitive regex (collection scan); `getCatalogPage` runs it twice (count + page) inside the `FilteredRepository` aggregation. Limits have to be chosen after measuring response time and load on production-sized data.
-- `GetMinimalOfferPrice` (`GameOffer/getLowestPrice`) does not exclude offers without a price, so it can return null although priced offers exist.
 
 ## Conventions
 
