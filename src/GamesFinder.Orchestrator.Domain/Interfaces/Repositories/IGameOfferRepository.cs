@@ -12,9 +12,7 @@ public interface IGameOfferRepository : IRepository<GameOffer>
 	Task<ICollection<GameOffer>> GetByVendorsIdsAsync(IEnumerable<string> vendorsGameIds, EVendor vendor);
 	Task<Guid?> GetOfferIdByVendorsIdAsync(string vendorsGameId, EVendor vendor);
 	Task<bool> ExistsByVendorsIdAsync(string vendorsGameId, EVendor vendor);
-	Task<bool> ExistsByGameIdAsync(Guid gameId, EVendor vendor);
 	Task<long> DeleteByGameIdAsync(Guid gameId);
-	Task<Guid?> GetIdByGameIdAsync(Guid gameId, EVendor vendor);
 	Task<decimal?> GetMinimalOfferPrice(Guid gameId, ECurrency currency);
 	Task<IEnumerable<EVendor>> GetAvailableVendorsByGameIdAsync(Guid gameId);
 	Task<Dictionary<Guid, List<EVendor>>> GetAvailableVendorsByGameIdManyAsync(IEnumerable<Guid> gameIds);

@@ -29,15 +29,6 @@ public class GameOfferRepository : Repository<GameOffer>, IGameOfferRepository
       .AnyAsync();
   }
 
-  // TODO: Lookups by game id are ambiguous: a game can have several offers of one vendor (regions, platforms).
-  // Remove them (here and in GameOfferController) once the workers look offers up by vendor id only.
-  public async Task<bool> ExistsByGameIdAsync(Guid gameId, EVendor vendor)
-  {
-    return await _collection
-      .Find(offer => offer.GameId == gameId && offer.Vendor == vendor)
-      .AnyAsync();
-  }
-
   // Optional filters are applied only when provided; without them all offers of the game are returned.
   public async Task<ICollection<GameOffer>?> GetByGameIdAsync(Guid gameId, ECurrency? currency = null, bool? isAvailable = null)
   {
@@ -102,15 +93,6 @@ public class GameOfferRepository : Repository<GameOffer>, IGameOfferRepository
   }
 
   // The projection yields Guid.Empty (not null) when nothing matches.
-  public async Task<Guid?> GetIdByGameIdAsync(Guid gameId, EVendor vendor)
-  {
-    var id = await _collection
-      .Find(o => o.GameId.Equals(gameId) && o.Vendor == vendor)
-      .Project(offer => offer.Id)
-      .FirstOrDefaultAsync();
-    return id == Guid.Empty ? null : id;
-  }
-
   public async Task<Guid?> GetOfferIdByVendorsIdAsync(string vendorsGameId, EVendor vendor)
   {
     var id = await _collection

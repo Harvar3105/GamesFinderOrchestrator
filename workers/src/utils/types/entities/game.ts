@@ -1,6 +1,6 @@
 import { GameStoreMetaData } from "../../../steam/gameMetadataFetcher.js";
-import { eCurrency } from "../enums/eCurrency.js";
-import { isEnumValue, isNumberArray, isObject, isStringArray } from "../typeGuards.js";
+import { isPriceArray, Price } from "./price.js";
+import { isNumberArray, isObject, isStringArray } from "../typeGuards.js";
 import { Entity, isEntity } from "./entity.js";
 import { GameOffer, isGameOffer } from "./gameOffer.js";
 
@@ -14,8 +14,8 @@ export interface Game extends Entity {
   headerImage: string | null;
   offers: GameOffer[] | null;
   isReleased: boolean;
-  initialPrice: number | null;
-  initialCurrency: eCurrency | null;
+  // Base (non-discounted) Steam prices, one per currency.
+  initialPrices: Price[];
   storeMetadata?: GameStoreMetaData | null;
 }
 
@@ -44,8 +44,7 @@ export function isGame(value: unknown): value is Game {
     (typeof value.headerImage === "string" || value.headerImage === null) &&
     ((Array.isArray(value.offers) && value.offers.every(isGameOffer)) || value.offers === null) &&
     typeof value.isReleased === "boolean" &&
-    (typeof value.initialPrice === "number" || value.initialPrice === null) &&
-    (isEnumValue(eCurrency, value.initialCurrency) || value.initialCurrency === null) &&
+    isPriceArray(value.initialPrices) &&
     (
       value.storeMetadata === undefined ||
       value.storeMetadata === null ||

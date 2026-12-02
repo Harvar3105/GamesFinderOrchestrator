@@ -19,7 +19,7 @@ public class GameOfferController : ControllerBase
     this._repo = repo;
   }
 
-  // 200 — the game has an offer of the vendor, 404 — it has not, 400 — invalid query. HEAD responses carry no body.
+  // 200 — the offer exists, 404 — it does not, 400 — invalid query. HEAD responses carry no body.
   [HttpHead("exists")]
   [ProducesResponseType(StatusCodes.Status200OK)]
   [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -28,15 +28,12 @@ public class GameOfferController : ControllerBase
   {
     try
     {
-      var vendor = request.Vendor!.Value;
-      var exists = request.GameId is { } gameId
-        ? await _repo.ExistsByGameIdAsync(gameId, vendor)
-        : await _repo.ExistsByVendorsIdAsync(request.VendorId!.Trim(), vendor);
+      var exists = await _repo.ExistsByVendorsIdAsync(request.VendorId!.Trim(), request.Vendor!.Value);
       return exists ? Ok() : NotFound();
     }
     catch (Exception ex)
     {
-      _logger.LogError(ex, $"Error checking existence of game offer. GameId: {request.GameId}, VendorId: {request.VendorId}, Vendor: {request.Vendor}");
+      _logger.LogError(ex, $"Error checking existence of game offer. VendorId: {request.VendorId}, Vendor: {request.Vendor}");
       return Problem("An error occurred while processing your request.");
     }
   }
@@ -48,15 +45,12 @@ public class GameOfferController : ControllerBase
   {
     try
     {
-      var vendor = request.Vendor!.Value;
-      var id = request.GameId is { } gameId
-        ? await _repo.GetIdByGameIdAsync(gameId, vendor)
-        : await _repo.GetOfferIdByVendorsIdAsync(request.VendorId!.Trim(), vendor);
+      var id = await _repo.GetOfferIdByVendorsIdAsync(request.VendorId!.Trim(), request.Vendor!.Value);
       if (id is null) return NotFound("Not found.");
       return Ok(new GetOfferIdResponse {Id = id.Value});
     } catch (Exception ex)
     {
-      _logger.LogError(ex, $"Error retrieving offer ID. GameId: {request.GameId}, VendorId: {request.VendorId}, Vendor: {request.Vendor}");
+      _logger.LogError(ex, $"Error retrieving offer ID. VendorId: {request.VendorId}, Vendor: {request.Vendor}");
       return Problem("An error occurred while processing your request.");
     }
   }
