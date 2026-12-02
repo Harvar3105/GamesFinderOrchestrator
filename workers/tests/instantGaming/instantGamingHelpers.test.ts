@@ -150,36 +150,50 @@ describe("getActivationPlatformIG", () => {
 });
 
 describe("getDevicesIG", () => {
+  const devices = (title: string | null, platform: { slug: string; href: string } | null = XBOX_PLATFORM) =>
+    getDevicesIG(pageDocument({ title, platform }));
+
   it("takes the device from the title and the platform link category", () => {
-    expect(getDevicesIG(pageDocument({ title: "Watch Dogs 2 - PC (Ubisoft Connect)", platform: UBISOFT_PLATFORM })))
-      .toEqual([eDevice.PC]);
+    expect(devices("Watch Dogs 2 - PC (Ubisoft Connect)", UBISOFT_PLATFORM)).toEqual([eDevice.PC]);
   });
 
-  it("detects several console devices without PC", () => {
-    const devices = getDevicesIG(pageDocument({ title: "Battlefield 2042 - XBOX One & XBOX Series X|S", platform: XBOX_PLATFORM }));
+  it("splits Xbox products by console generation", () => {
+    expect(devices("Battlefield 2042 - XBOX One & XBOX Series X|S"))
+      .toEqual([eDevice.XboxOne, eDevice.XboxSeriesX, eDevice.XboxSeriesS]);
+    expect(devices("Forza Horizon 5 - Xbox Series X/S")).toEqual([eDevice.XboxSeriesX, eDevice.XboxSeriesS]);
+    expect(devices("Starfield - Xbox Series X")).toEqual([eDevice.XboxSeriesX]);
+    expect(devices("Upcycle Tycoon - Xbox One")).toEqual([eDevice.XboxOne]);
+  });
 
-    expect(devices).toEqual([eDevice.Xbox]);
+  it("splits PlayStation products by console generation", () => {
+    const playStation = { slug: "playstation-network", href: "https://www.instant-gaming.com/en/playstation/" };
+
+    expect(devices("Elden Ring - PS5", playStation)).toEqual([eDevice.PlayStation5]);
+    expect(devices("Horizon Zero Dawn - PS4 & PS5", playStation)).toEqual([eDevice.PlayStation4, eDevice.PlayStation5]);
+    expect(devices("Ghost of Tsushima - PlayStation 4", playStation)).toEqual([eDevice.PlayStation4]);
+  });
+
+  it("does not treat Switch 2 products as Switch products", () => {
+    const nintendo = { slug: "nintendo-eshop", href: "https://www.instant-gaming.com/en/nintendo/" };
+
+    expect(devices("Mario Kart 8 Deluxe - Nintendo Switch", nintendo)).toEqual([eDevice.NintendoSwitch]);
+    expect(devices("Mario Kart World - Nintendo Switch 2", nintendo)).toEqual([]);
   });
 
   it("combines devices of multi-platform products", () => {
-    const devices = getDevicesIG(pageDocument({ title: "Game Pass - Xbox One / PC", platform: XBOX_PLATFORM }));
-
-    expect(devices).toEqual(expect.arrayContaining([eDevice.PC, eDevice.Xbox]));
-    expect(devices).toHaveLength(2);
+    expect(devices("Game Pass - Xbox One / PC")).toEqual([eDevice.PC, eDevice.XboxOne]);
   });
 
   it("ignores the game name, so names containing a device word do not count", () => {
-    expect(getDevicesIG(pageDocument({ title: "PC Building Simulator - Xbox One", platform: XBOX_PLATFORM })))
-      .toEqual([eDevice.Xbox]);
+    expect(devices("PC Building Simulator - Xbox One")).toEqual([eDevice.XboxOne]);
   });
 
-  it("falls back to the platform link category when the title has no device", () => {
-    expect(getDevicesIG(pageDocument({ title: "XBOX Game Pass Essential 12 Month (Microsoft Store)", platform: XBOX_PLATFORM })))
-      .toEqual([eDevice.Xbox]);
+  it("gives no console device when neither the title nor the link names the generation", () => {
+    expect(devices("XBOX Game Pass Essential 12 Month (Microsoft Store)")).toEqual([]);
   });
 
   it("returns no devices when neither the title nor the platform link names one", () => {
-    expect(getDevicesIG(pageDocument({ title: null, platform: null }))).toEqual([]);
+    expect(devices(null, null)).toEqual([]);
   });
 });
 

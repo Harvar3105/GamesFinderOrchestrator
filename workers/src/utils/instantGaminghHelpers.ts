@@ -86,21 +86,25 @@ const REGION_BY_SLUG_IG: Record<string, eRegion> = {
   'asia': eRegion.Asia,
 };
 
-// Device categories of the platform link URL (`/en/pc/steam/`, `/en/xbox/`).
+// Console categories of the platform link URL (`/en/xbox/`) do not name the generation, so only PC is taken from it.
 const DEVICE_BY_CATEGORY_IG: Record<string, eDevice> = {
   'pc': eDevice.PC,
-  'xbox': eDevice.Xbox,
-  'playstation': eDevice.PlayStation,
-  'nintendo': eDevice.NintendoSwitch,
 };
 
+// Consoles are matched by generation only; a title without it ("Xbox", "PlayStation") gives no console device.
 const DEVICE_PATTERNS_IG: [RegExp, eDevice][] = [
   [/\bpc\b/i, eDevice.PC],
   [/\bmac\b/i, eDevice.Mac],
   [/\blinux\b/i, eDevice.Linux],
-  [/\bxbox\b/i, eDevice.Xbox],
-  [/\bplaystation\b|\bps[345]\b/i, eDevice.PlayStation],
-  [/\bswitch\b|\bnintendo\b/i, eDevice.NintendoSwitch],
+  [/\bxbox\s*one\b/i, eDevice.XboxOne],
+  // "Series X|S" (also "X/S", "X & S") names both consoles.
+  [/\bseries\s*x\b/i, eDevice.XboxSeriesX],
+  [/\bseries\s*(?:x\s*(?:\||\/|&|and)\s*)?s\b/i, eDevice.XboxSeriesS],
+  [/\b(?:ps|playstation)\s*4\b/i, eDevice.PlayStation4],
+  [/\b(?:ps|playstation)\s*5\b/i, eDevice.PlayStation5],
+  // Switch 2 games do not run on the first Switch.
+  // TODO: Add NintendoSwitch2 to EDevice and eDevice.
+  [/\bswitch\b(?!\s*2\b)/i, eDevice.NintendoSwitch],
 ];
 
 // The link in the product info, e.g. <a class="platform-container steam" href="https://www.instant-gaming.com/en/pc/steam/">.
@@ -126,7 +130,7 @@ export function getActivationPlatformIG(root: Document | Element): eActivationPl
 }
 
 // Devices come from the title segments after the name ("Watch Dogs 2 - PC (Ubisoft Connect)",
-// "Battlefield 2042 - XBOX One & XBOX Series X|S") and from the category of the platform link.
+// "Battlefield 2042 - XBOX One & XBOX Series X|S") and from the category of the platform link (PC only).
 export function getDevicesIG(root: Document | Element): eDevice[] {
   const devices = new Set<eDevice>();
 
