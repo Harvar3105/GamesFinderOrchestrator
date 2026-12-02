@@ -11,6 +11,9 @@ public class GameOffer : Entity
   public const string VendorElement = "vendor";
   public const string VendorsGameIdElement = "vendors_game_id";
   public const string PricesElement = "prices";
+  public const string ActivationPlatformElement = "activation_platform";
+  public const string DevicesElement = "devices";
+  public const string ActivationRegionElement = "activation_region";
 
   [BsonElement(GameIdElement)]
   [BsonRepresentation(BsonType.String)]
@@ -26,12 +29,12 @@ public class GameOffer : Entity
   // Current prices, one per currency. Their changes are stored in the price history.
   [BsonElement(PricesElement)]
   public List<Price> Prices { get; set; } = [];
-  [BsonElement("activation_platform")]
+  [BsonElement(ActivationPlatformElement)]
   public EActivationPlatform ActivationPlatform { get; set; } = EActivationPlatform.Unknown;
   // Empty when the devices are unknown.
-  [BsonElement("devices")]
+  [BsonElement(DevicesElement)]
   public List<EDevice> Devices { get; set; } = [];
-  [BsonElement("activation_region")]
+  [BsonElement(ActivationRegionElement)]
   public ERegion ActivationRegion { get; set; } = ERegion.Unknown;
   [BsonElement("offer_name")]
   public string OfferName { get; set; } = string.Empty;

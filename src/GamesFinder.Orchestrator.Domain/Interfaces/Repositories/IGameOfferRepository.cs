@@ -1,4 +1,5 @@
 ﻿using GamesFinder.Orchestrator.Domain.Enums;
+using GamesFinder.Orchestrator.Domain.Contracts;
 using GamesFinder.Orchestrator.Domain.Classes.Entities;
 
 namespace GamesFinder.Orchestrator.Domain.Interfaces.Repositories;
@@ -16,7 +17,7 @@ public interface IGameOfferRepository : IRepository<GameOffer>
 	Task<decimal?> GetMinimalOfferPrice(Guid gameId, ECurrency currency);
 	Task<IEnumerable<EVendor>> GetAvailableVendorsByGameIdAsync(Guid gameId);
 	Task<Dictionary<Guid, List<EVendor>>> GetAvailableVendorsByGameIdManyAsync(IEnumerable<Guid> gameIds);
-	Task<IEnumerable<(Guid, decimal?)>> GetMinimalOfferPriceManyAsync(IEnumerable<Guid> gameIds, ECurrency currency = ECurrency.USD, EVendor? vendor = null);
+	Task<IEnumerable<(Guid, decimal?)>> GetMinimalOfferPriceManyAsync(IEnumerable<Guid> gameIds, ECurrency currency = ECurrency.USD, GamesFilter? offerConditions = null);
 	Task<IEnumerable<long>> GetAllVendorIds(EVendor vendor);
 	Task<IEnumerable<long>> GetExistingVendorIds(IEnumerable<long> vendorIdsToCheck, EVendor vendor);
 }
