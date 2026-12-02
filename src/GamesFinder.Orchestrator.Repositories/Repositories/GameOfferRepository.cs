@@ -1,8 +1,10 @@
 using System;
+using GamesFinder.Orchestrator.Domain.Contracts;
 using GamesFinder.Orchestrator.Domain.Enums;
 using GamesFinder.Orchestrator.Domain.Interfaces.Repositories;
 using GamesFinder.Orchestrator.Domain.Classes.Entities;
 using Microsoft.Extensions.Logging;
+using MongoDB.Bson;
 using MongoDB.Driver;
 
 namespace GamesFinder.Orchestrator.Repositories.Repositories;
@@ -194,7 +196,7 @@ public class GameOfferRepository : Repository<GameOffer>, IGameOfferRepository
       .Select(long.Parse);
   }
 
-  public async Task<IEnumerable<(Guid, decimal?)>> GetMinimalOfferPriceManyAsync(IEnumerable<Guid> gameIds, ECurrency currency = ECurrency.USD, EVendor? vendor = null)
+  public async Task<IEnumerable<(Guid, decimal?)>> GetMinimalOfferPriceManyAsync(IEnumerable<Guid> gameIds, ECurrency currency = ECurrency.USD, GamesFilter? offerConditions = null)
   {
     var idList = gameIds?.Distinct().ToList() ?? [];
     if (idList.Count == 0) return [];
@@ -205,8 +207,9 @@ public class GameOfferRepository : Repository<GameOffer>, IGameOfferRepository
         Builders<GameOffer>.Filter.In(offer => offer.GameId, idList),
         Builders<GameOffer>.Filter.ElemMatch(offer => offer.Prices, price => price.Currency == currency)
       );
-      if (vendor.HasValue)
-        filter &= Builders<GameOffer>.Filter.Eq(offer => offer.Vendor, vendor.Value);
+      // The same offer conditions as in the catalog, so the shown price belongs to an offer that matched the filter.
+      if (offerConditions is not null)
+        filter &= new BsonDocumentFilterDefinition<GameOffer>(GameOfferFilters.BuildConditions(offerConditions));
 
       var offerPrices = await _collection
         .Find(filter)

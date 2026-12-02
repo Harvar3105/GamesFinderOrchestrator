@@ -86,7 +86,7 @@ public class FilteredRepository : IFilteredRepository
     if (gameMatch.ElementCount > 0)
       stages.Add(new BsonDocument("$match", gameMatch));
 
-    var filtersByOffers = filterDto.Min.HasValue || filterDto.Max.HasValue || filterDto.Vendor.HasValue;
+    var filtersByOffers = filterDto.FiltersByOffers;
     var sortsByPrice = filterDto.Sort is ESort.priceAsc or ESort.priceDesc;
     if (!filtersByOffers && !sortsByPrice)
       return stages;
@@ -97,8 +97,7 @@ public class FilteredRepository : IFilteredRepository
       { "$expr", new BsonDocument("$eq", new BsonArray { $"${GameOffer.GameIdElement}", "$$gameId" }) },
       { priceCurrencyPath, currency.ToString() },
     };
-    if (filterDto.Vendor.HasValue)
-      offerMatch.Add(GameOffer.VendorElement, filterDto.Vendor.Value.ToString());
+    offerMatch.AddRange(GameOfferFilters.BuildConditions(filterDto));
 
     stages.Add(new BsonDocument("$lookup", new BsonDocument
     {

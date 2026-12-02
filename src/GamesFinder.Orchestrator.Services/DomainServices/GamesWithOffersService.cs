@@ -72,7 +72,7 @@ public class GamesWithOffersService : IGamesWithOffersService
       var games = (await _filteredRepo.GetPagedWithFiltersAsync(page, pageSize, filter, currency, namePart)).ToList();
       if (games.Count == 0) return [];
 
-      var lowestPrices = (await _offersRepo.GetMinimalOfferPriceManyAsync(games.Select(g => g.Id), currency, filter.Vendor))
+      var lowestPrices = (await _offersRepo.GetMinimalOfferPriceManyAsync(games.Select(g => g.Id), currency, filter))
         .ToDictionary(p => p.Item1, p => p.Item2);
 
       return games.Select(game => (game, lowestPrices.GetValueOrDefault(game.Id))).ToList();
