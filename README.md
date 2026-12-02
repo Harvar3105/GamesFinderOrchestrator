@@ -107,7 +107,6 @@ BACKEND_URL=http://backend:8080/api
 BACKEND_CHECK_GAME=/Game
 BACKEND_CHECK_GAME_OFFER=/GameOffer/exists
 BACKEND_GET_GAME_IDS=/Game/getGameIds
-BACKEND_GET_OFFER_ID=/GameOffer/getOfferId
 
 # Optional, defaults are shown
 MAX__REQUESTS=200

@@ -26,12 +26,11 @@ export async function checkGameExists(params: CheckGameExistsParams): Promise<bo
 }
 
 // HEAD <backendCheckGameOffer>: 200 — an offer of the vendor exists, 404 — it does not.
-// The offer is looked up either by our game id or by the id of the offer in the vendor system.
+// The offer is looked up by the id of the offer in the vendor system (Steam app id, InstantGaming product id).
 // Returns null when the backend could not answer, so the caller can decide whether to retry.
-export async function checkGameOfferExists({gameId, vendorId}: GetOfferRequestParams, vendor: eVendor): Promise<boolean | null> {
+export async function checkGameOfferExists(vendorId: string, vendor: eVendor): Promise<boolean | null> {
   const url = new URL(config.backendUrl! + config.backendCheckGameOffer!);
-  if (gameId) url.searchParams.append('gameId', gameId);
-  if (vendorId) url.searchParams.append('vendorId', vendorId);
+  url.searchParams.append('vendorId', vendorId);
   url.searchParams.append('vendor', vendor);
 
   try {
@@ -62,28 +61,6 @@ export async function getGameIdBySteamIdAsync(steamId: number): Promise<string |
     logger.error(`💥Error parsing JSON response when checking Steam offer existence for Steam ID ${steamId}:`, err);
     return null;
   }  
-}
-
-export type GetOfferRequestParams = | { gameId: string; vendorId?: never } | { vendorId: string; gameId?: never }
-
-// GET <backendGetOfferId>: { id } of the vendor's offer, looked up either by our game id
-// or by the id of the offer in the vendor system. Returns null when not found or on error.
-export async function getOfferId({gameId, vendorId}: GetOfferRequestParams, vendor: eVendor): Promise<string | null> {
-  const url = new URL(config.backendUrl! + config.backendGetOfferId!);
-  if (gameId) url.searchParams.append('gameId', gameId);
-  if (vendorId) url.searchParams.append('vendorId', vendorId);
-  url.searchParams.append('vendor', vendor);
-
-  const response = await processBackendRequest(url, 'GET');
-  if (!response) return null;
-
-  try {
-    const data = await response.json();
-    return data.id as string;
-  } catch (err) {
-    logger.error(`💥Error parsing JSON response when getting offer ID (${url.search}):`, err);
-    return null;
-  }
 }
 
 async function processBackendRequest(url: URL, method: string): Promise<Response | null>{

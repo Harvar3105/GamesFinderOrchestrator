@@ -1,21 +1,30 @@
 import { v4 } from "uuid";
-import { FetchFailureStatus, fetchHTML, HttpStatusError, parseHtmlToDocument, WrongDataError } from "../utils/fetch.js";
+import { fetchHTML, parseHtmlToDocument, WrongDataError } from "../utils/fetch.js";
 import { GameOffer } from "../utils/types/entities/gameOffer.js";
 import { eCurrency } from "../utils/types/enums/eCurrency.js";
-import { checkIfPCGameIG, getCanonicalIGurl } from "../utils/instantGaminghHelpers.js";
+import { eDevice } from "../utils/types/enums/eDevice.js";
 import { eVendor } from "../utils/types/enums/eVendor.js";
-import { findNoStockElementIG, findPriceElementIG } from "../utils/instantGaminghHelpers.js";
+import {
+  findNoStockElementIG,
+  findPriceElementIG,
+  getActivationPlatformIG,
+  getActivationRegionIG,
+  getCanonicalIGurl,
+  getDevicesIG,
+} from "../utils/instantGaminghHelpers.js";
 import logger from "../utils/logger.js";
-import { checkGameOfferExists, getOfferId } from "../backendUtils.js";
 import getSteamAndGameIdsFromHtml, { getVendorsGameNameFromHtml } from "../utils/getSteamIdFromHtml.js";
 
 // vendorId is the id of the offer (product) in the InstantGaming system.
 export async function fetchInstantGamingOffer(vendorId: number, currency?: eCurrency, proxy?: string): Promise<GameOffer> {
   const url = `https://www.instant-gaming.com/${encodeURIComponent(vendorId)}-/?currency=${encodeURIComponent(currency?.toString().toUpperCase() || 'EUR')}`;
   const data = await fetchHTML(url, proxy);
-  
-  //TODO: [Crit] Consider to use multiplatform?
-  if (checkIfPCGameIG(data) === false) {
+  const observedAt = new Date().toISOString();
+  const doc = parseHtmlToDocument(data);
+
+  // TODO: Accept offers for other devices once games are not Steam-centric.
+  const devices = getDevicesIG(doc);
+  if (!devices.includes(eDevice.PC)) {
     logger.info(`⛔ Skipping offer ${url} because it is not a PC game`);
     throw new WrongDataError("Wrong platform recieved.");
   }
@@ -26,27 +35,12 @@ export async function fetchInstantGamingOffer(vendorId: number, currency?: eCurr
     throw new WrongDataError("Could not get gameId from html and backend.");
   }
 
-  let offerExists = await checkGameOfferExists({vendorId: vendorId.toString()}, eVendor.InstatnGaming);
-  if (offerExists === null) {
-    logger.error(`❌Could not check whether offer ${vendorId} exists, backend did not respond correctly.`);
-    throw new HttpStatusError(FetchFailureStatus.NetworkError, `Could not check whether offer ${vendorId} exists.`);
-  }
-
-  let offerId;
-  if (offerExists) {
-    offerId = await getOfferId({gameId: steamAndGameIds.gameId!}, eVendor.InstatnGaming) ?? await getOfferId({vendorId: vendorId.toString()}, eVendor.InstatnGaming);
-    if (offerId === null) throw new HttpStatusError(500, "❌Could not get offer Id.");
-  }
-  else {
-    offerId = v4();
-  }
-
-  const doc = parseHtmlToDocument(data);
-  var priceElement = findPriceElementIG(doc);
+  const priceElement = findPriceElementIG(doc);
   const canonicalUrl = getCanonicalIGurl(doc) ?? url;
 
-  var gameOffer: GameOffer = {
-    id: offerId!,
+  // The backend keeps the id of a stored offer with the same vendor id, so a new id is enough here.
+  return {
+    id: v4(),
     createdAt: new Date().toUTCString(),
     updatedAt: new Date().toUTCString(),
     gameId: steamAndGameIds.gameId,
@@ -54,10 +48,10 @@ export async function fetchInstantGamingOffer(vendorId: number, currency?: eCurr
     vendor: eVendor.InstatnGaming,
     vendorsUrl: canonicalUrl,
     available: findNoStockElementIG(doc) ? false : true,
-    amount: priceElement?.price ?? null,
-    currency: priceElement?.currency ?? null,
+    prices: priceElement ? [{ currency: priceElement.currency, amount: priceElement.price, updatedAt: observedAt }] : [],
+    activationPlatform: getActivationPlatformIG(doc),
+    devices: devices,
+    activationRegion: getActivationRegionIG(doc, canonicalUrl),
     offerName: getVendorsGameNameFromHtml(data) ?? `UNKNOWN NAME - ${vendorId}`
-  }
-
-  return gameOffer;
+  };
 }

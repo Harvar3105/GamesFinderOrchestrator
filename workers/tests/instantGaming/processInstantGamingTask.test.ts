@@ -7,6 +7,9 @@ import logger from "../../src/utils/logger.js";
 import { GameOffer } from "../../src/utils/types/entities/gameOffer.js";
 import { InstantGamingTask } from "../../src/utils/types/entities/tasks.js";
 import { eCurrency } from "../../src/utils/types/enums/eCurrency.js";
+import { eActivationPlatform } from "../../src/utils/types/enums/eActivationPlatform.js";
+import { eDevice } from "../../src/utils/types/enums/eDevice.js";
+import { eRegion } from "../../src/utils/types/enums/eRegion.js";
 import { eVendor } from "../../src/utils/types/enums/eVendor.js";
 
 vi.mock("../../src/instantGaming/instantGamingFetcher.js", () => ({
@@ -25,8 +28,10 @@ function offerFor(vendorId: number): GameOffer {
     vendor: eVendor.InstatnGaming,
     vendorsUrl: `https://www.instant-gaming.com/${vendorId}-/`,
     available: true,
-    amount: 9.99,
-    currency: eCurrency.EUR,
+    prices: [{ currency: eCurrency.EUR, amount: 9.99, updatedAt: "2026-10-26T00:00:00.000Z" }],
+    activationPlatform: eActivationPlatform.Steam,
+    devices: [eDevice.PC],
+    activationRegion: eRegion.Global,
     offerName: `Game ${vendorId} - PC`,
   };
 }

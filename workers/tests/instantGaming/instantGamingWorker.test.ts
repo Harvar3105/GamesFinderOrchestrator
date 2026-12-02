@@ -6,6 +6,9 @@ import { config, redis, testChannel } from "../mocks/config.js";
 import logger from "../../src/utils/logger.js";
 import { GameOffer } from "../../src/utils/types/entities/gameOffer.js";
 import { eCurrency } from "../../src/utils/types/enums/eCurrency.js";
+import { eActivationPlatform } from "../../src/utils/types/enums/eActivationPlatform.js";
+import { eDevice } from "../../src/utils/types/enums/eDevice.js";
+import { eRegion } from "../../src/utils/types/enums/eRegion.js";
 import { eVendor } from "../../src/utils/types/enums/eVendor.js";
 
 vi.mock("../../src/utils/orchestratorListener.js", () => ({
@@ -35,9 +38,11 @@ const OFFER: GameOffer = {
   vendor: eVendor.InstatnGaming,
   vendorsUrl: "https://www.instant-gaming.com/7741-/",
   available: true,
-  amount: 19.99,
-  currency: eCurrency.EUR,
-  offerName: "Cyberpunk 2077 - PC - Steam",
+  prices: [{ currency: eCurrency.EUR, amount: 19.99, updatedAt: "2026-10-26T00:00:00.000Z" }],
+  activationPlatform: eActivationPlatform.Steam,
+  devices: [eDevice.PC],
+  activationRegion: eRegion.Global,
+  offerName: "Cyberpunk 2077 - PC (Steam)",
 };
 
 // Shape of a task published by the .NET backend (PascalCase).

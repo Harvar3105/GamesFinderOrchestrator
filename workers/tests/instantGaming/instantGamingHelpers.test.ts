@@ -1,15 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
-  checkIfPCGameIG,
   findNoStockElementIG,
   findPriceElementIG,
+  getActivationPlatformIG,
+  getActivationRegionIG,
   getCanonicalIGurl,
+  getDevicesIG,
   getFirstSteamIdFromMediaSourceIG,
   getSteamIdsFromMediaSourcesIG,
   splitIntoBatches,
 } from "../../src/utils/instantGaminghHelpers.js";
 import { parseHtmlToDocument } from "../../src/utils/fetch.js";
 import { eCurrency } from "../../src/utils/types/enums/eCurrency.js";
+import { eActivationPlatform } from "../../src/utils/types/enums/eActivationPlatform.js";
+import { eDevice } from "../../src/utils/types/enums/eDevice.js";
+import { eRegion } from "../../src/utils/types/enums/eRegion.js";
+import logger from "../../src/utils/logger.js";
 import { buildInstantGamingPage, InstantGamingPageOptions } from "../fixtures/instantGamingHtml.js";
 
 const pageDocument = (options: InstantGamingPageOptions = {}) => parseHtmlToDocument(buildInstantGamingPage(options));
@@ -121,21 +127,94 @@ describe("getCanonicalIGurl", () => {
   });
 });
 
-describe("checkIfPCGameIG", () => {
-  it("accepts PC products regardless of case", () => {
-    expect(checkIfPCGameIG(buildInstantGamingPage({ title: "Cyberpunk 2077 - PC - Steam" }))).toBe(true);
-    expect(checkIfPCGameIG(buildInstantGamingPage({ title: "Elden Ring - Pc - Steam" }))).toBe(true);
+const XBOX_PLATFORM = { slug: "microsoft-store", href: "https://www.instant-gaming.com/en/xbox/" };
+const UBISOFT_PLATFORM = { slug: "ubisoft-connect", href: "https://www.instant-gaming.com/en/pc/ubisoft-connect/" };
+
+describe("getActivationPlatformIG", () => {
+  it("maps the platform link class to the activation platform", () => {
+    expect(getActivationPlatformIG(pageDocument())).toBe(eActivationPlatform.Steam);
+    expect(getActivationPlatformIG(pageDocument({ platform: UBISOFT_PLATFORM }))).toBe(eActivationPlatform.UbisoftConnect);
+    expect(getActivationPlatformIG(pageDocument({ platform: XBOX_PLATFORM }))).toBe(eActivationPlatform.MicrosoftStore);
   });
 
-  it("rejects console products", () => {
-    expect(checkIfPCGameIG(buildInstantGamingPage({ title: "Forza Horizon 5 - Xbox Series X|S" }))).toBe(false);
+  it("returns Unknown when the page has no platform link", () => {
+    expect(getActivationPlatformIG(pageDocument({ platform: null }))).toBe(eActivationPlatform.Unknown);
   });
 
-  it("rejects pages without a title", () => {
-    expect(checkIfPCGameIG(buildInstantGamingPage({ title: null }))).toBe(false);
+  it("returns Other and logs an unrecognized platform", () => {
+    const platform = { slug: "new-launcher", href: "https://www.instant-gaming.com/en/pc/new-launcher/" };
+
+    expect(getActivationPlatformIG(pageDocument({ platform }))).toBe(eActivationPlatform.Other);
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(expect.stringContaining("new-launcher"));
+  });
+});
+
+describe("getDevicesIG", () => {
+  it("takes the device from the title and the platform link category", () => {
+    expect(getDevicesIG(pageDocument({ title: "Watch Dogs 2 - PC (Ubisoft Connect)", platform: UBISOFT_PLATFORM })))
+      .toEqual([eDevice.PC]);
   });
 
-  it("matches 'pc' only as a whole word, so console products containing it are rejected", () => {
-    expect(checkIfPCGameIG(buildInstantGamingPage({ title: "Upcycle Tycoon - Xbox One" }))).toBe(false);
+  it("detects several console devices without PC", () => {
+    const devices = getDevicesIG(pageDocument({ title: "Battlefield 2042 - XBOX One & XBOX Series X|S", platform: XBOX_PLATFORM }));
+
+    expect(devices).toEqual([eDevice.Xbox]);
+  });
+
+  it("combines devices of multi-platform products", () => {
+    const devices = getDevicesIG(pageDocument({ title: "Game Pass - Xbox One / PC", platform: XBOX_PLATFORM }));
+
+    expect(devices).toEqual(expect.arrayContaining([eDevice.PC, eDevice.Xbox]));
+    expect(devices).toHaveLength(2);
+  });
+
+  it("ignores the game name, so names containing a device word do not count", () => {
+    expect(getDevicesIG(pageDocument({ title: "PC Building Simulator - Xbox One", platform: XBOX_PLATFORM })))
+      .toEqual([eDevice.Xbox]);
+  });
+
+  it("falls back to the platform link category when the title has no device", () => {
+    expect(getDevicesIG(pageDocument({ title: "XBOX Game Pass Essential 12 Month (Microsoft Store)", platform: XBOX_PLATFORM })))
+      .toEqual([eDevice.Xbox]);
+  });
+
+  it("returns no devices when neither the title nor the platform link names one", () => {
+    expect(getDevicesIG(pageDocument({ title: null, platform: null }))).toEqual([]);
+  });
+});
+
+describe("getActivationRegionIG", () => {
+  const region = (canonicalUrl: string, options: InstantGamingPageOptions = {}) =>
+    getActivationRegionIG(pageDocument({ canonicalUrl, ...options }), canonicalUrl);
+
+  it("returns Global when the product is compatible with all countries", () => {
+    expect(region("https://www.instant-gaming.com/en/7741-buy-monster-truck-championship-patriot-pack-pc-game-steam/"))
+      .toBe(eRegion.Global);
+  });
+
+  it("takes the region of a restricted product from the URL suffix after the platform", () => {
+    expect(region("https://www.instant-gaming.com/en/7044-buy-monster-truck-championship-pc-game-steam-europe/", { regionCompatibility: "restricted" }))
+      .toBe(eRegion.Europe);
+    expect(region("https://www.instant-gaming.com/en/1365-buy-watch-dogs-2-pc-game-ubisoft-connect-europe/", {
+      regionCompatibility: "restricted",
+      platform: UBISOFT_PLATFORM,
+    })).toBe(eRegion.Europe);
+  });
+
+  it("returns Other for combined regions", () => {
+    expect(region("https://www.instant-gaming.com/en/3285-buy-kartkraft-pc-game-steam-europe-and-us-and-canada/", { regionCompatibility: "restricted" }))
+      .toBe(eRegion.Other);
+  });
+
+  it("returns Unknown for a restricted product without a region in the URL", () => {
+    expect(region("https://www.instant-gaming.com/en/7741-buy-cyberpunk-2077-pc-game-steam/", { regionCompatibility: "restricted" }))
+      .toBe(eRegion.Unknown);
+    expect(region("https://www.instant-gaming.com/7741-/?currency=EUR", { regionCompatibility: "restricted" }))
+      .toBe(eRegion.Unknown);
+  });
+
+  it("returns Unknown when the page has no region modal", () => {
+    expect(region("https://www.instant-gaming.com/en/7741-buy-cyberpunk-2077-pc-game-steam/", { regionCompatibility: null }))
+      .toBe(eRegion.Unknown);
   });
 });
