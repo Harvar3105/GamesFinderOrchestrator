@@ -78,7 +78,7 @@ Files with secrets are not stored in git and must be created manually:
 
 Settings without secrets are kept in git, in `appsettings.json` of a project, and can be overridden the same way:
 
-- `src/GamesFinder.Orchestrator.API/appsettings.json`: `IngestorTaskLimits` (`AppsPerTask` — app ids per Ingestor task, `AppsPerRequest` — app ids per `refreshApps` request).
+- `src/GamesFinder.Orchestrator.API/appsettings.json`: `IngestorTaskLimits` (`AppsPerTask` — app ids per Ingestor task, `AppsPerRequest` — app ids per `refreshApps` request) and `Workers:InstantGamingMaxBatchSize` (the most ids in one InstantGaming task, 200).
 - `src/GamesFinder.Orchestrator.Ingestor/appsettings.json`: `IngestorTaskLimits:AppsPerTask` (the largest task the Ingestor accepts; keep it equal to the API value) and `Ingestor` (store countries, timeouts, request delay, Steam endpoints).
 
 The Ingestor needs only the `RabbitMQ` and `Redis` settings from `.env`; it does not access MongoDB.
@@ -106,7 +106,6 @@ BACKEND_URL=http://backend:8080/api
 BACKEND_GET_GAME_IDS=/Game/getGameIds
 
 # Optional, defaults are shown
-COOLDOWN_MS=300000
 BACKEND_TIMEOUT_MS=5000
 ```
 

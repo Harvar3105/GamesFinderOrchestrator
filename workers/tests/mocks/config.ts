@@ -4,8 +4,6 @@ export const config = {
   rabbitUrl: "amqp://test",
   defaultQueue: "default",
 
-  cooldownMs: 5 * 60 * 1000,
-
   instantGamingRequests: "instantGaming-requests",
   instantGamingResults: "instantGaming-results",
 

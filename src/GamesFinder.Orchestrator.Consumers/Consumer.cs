@@ -82,6 +82,9 @@ public abstract class Consumer<TResult> : BackgroundService, IBrockerConsumer
     // before the first result is published.
     await _channel.QueueDeclareAsync(QueueName, durable: true, exclusive: false, autoDelete: false, arguments: null,
       cancellationToken: stoppingToken);
+    // Without a prefetch limit RabbitMQ delivers the whole backlog at once; results are saved one by one, so the last
+    // deliveries would stay unacked past the broker's consumer timeout and the channel would be closed.
+    await _channel.BasicQosAsync(prefetchSize: 0, prefetchCount: 1, global: false, stoppingToken);
     await _channel.BasicConsumeAsync(QueueName, false, consumer);
     await Task.Delay(Timeout.Infinite, stoppingToken);
   }

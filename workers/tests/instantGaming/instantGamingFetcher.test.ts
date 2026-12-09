@@ -66,6 +66,15 @@ describe("fetchInstantGamingOffer", () => {
       expect(getSteamAndGameIdsMock).not.toHaveBeenCalled();
     });
 
+    it("looks the game up with the raw page and the title read from it", async () => {
+      const page = buildInstantGamingPage({ title: "Elden Ring - PC - Steam" });
+      fetchHTMLMock.mockResolvedValue(page);
+
+      await fetchInstantGamingOffer(VENDOR_ID);
+
+      expect(getSteamAndGameIdsMock).toHaveBeenCalledWith(page, "Elden Ring - PC - Steam");
+    });
+
     it("rejects offers that cannot be linked to a game", async () => {
       getSteamAndGameIdsMock.mockResolvedValue(null);
 

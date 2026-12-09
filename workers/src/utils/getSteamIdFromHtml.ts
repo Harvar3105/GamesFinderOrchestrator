@@ -1,5 +1,5 @@
 import { getFirstSteamIdFromMediaSourceIG } from "./instantGaminghHelpers.js";
-import { fetchJson, HttpStatusError, parseHtmlToDocument } from "./fetch.js";
+import { fetchJson, HttpStatusError } from "./fetch.js";
 import { config } from "./config.js";
 
 export type SteamAndGameIds = {
@@ -7,14 +7,15 @@ export type SteamAndGameIds = {
   gameId: string;
 }
 
-export default async function getSteamAndGameIdsFromHtml(html: string): Promise<SteamAndGameIds | null> {
-  var steamId = getFirstSteamIdFromMediaSourceIG(html);
+// The Steam id is searched in the raw HTML (media URLs may sit in scripts); the title is read from the parsed page by
+// the caller, so the page is not parsed again here.
+export default async function getSteamAndGameIdsFromHtml(html: string, vendorsGameName: string | null): Promise<SteamAndGameIds | null> {
+  const steamId = getFirstSteamIdFromMediaSourceIG(html);
 
   if (steamId) return await getGameIdsFromBackend({steamId: steamId});
 
-  var vendorsGameName = getVendorsGameNameFromHtml(html);
   //TODO: Find more solutions to name comparison
-  var parsedName = vendorsGameName?.split('-')[0].trim();
+  const parsedName = vendorsGameName?.split('-')[0].trim();
 
   if (!parsedName && !vendorsGameName) return null;
   return await getGameIdsFromBackend({name: parsedName ?? vendorsGameName!});
@@ -36,10 +37,4 @@ async function getGameIdsFromBackend(params: GetGameIdsParams): Promise<SteamAnd
     if (err instanceof HttpStatusError && err.status === 404) return null;
     throw err;
   }
-}
-
-export function getVendorsGameNameFromHtml(html: string): string | null {
-  var doc = parseHtmlToDocument(html);
-  var vendorsGameName = (doc.documentElement.querySelector('.game-title') as Element | null)?.textContent;
-  return vendorsGameName ?? null;
 }

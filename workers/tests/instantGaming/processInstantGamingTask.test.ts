@@ -1,8 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import processInstantGamingTask, { processInstantGamingTaskIds } from "../../src/instantGaming/processInstantGamingTask.js";
 import { fetchInstantGamingOffer } from "../../src/instantGaming/instantGamingFetcher.js";
 import { HttpStatusError, WrongDataError } from "../../src/utils/fetch.js";
-import { config } from "../../src/utils/config.js";
 import logger from "../../src/utils/logger.js";
 import { GameOffer } from "../../src/utils/types/entities/gameOffer.js";
 import { InstantGamingTask } from "../../src/utils/types/entities/tasks.js";
@@ -80,26 +79,34 @@ describe("processInstantGamingTaskIds", () => {
     ]);
   });
 
-  it.each([429, 500, 503, 504])("collects HTTP %i as retryable with its reason and continues", async status => {
-    const error = new HttpStatusError(status, "Transient failure");
-    scriptFetchOutcomes({ 2: [error] });
+  it.each([429, 500, 503, 504])("collects HTTP %i as retryable with its description and continues", async status => {
+    scriptFetchOutcomes({ 2: [new HttpStatusError(status, "Transient failure")] });
 
     const result = await processInstantGamingTaskIds([1, 2, 3]);
 
     expect(result.processed.map(o => o.vendorsGameId)).toEqual(["1", "3"]);
-    expect(result.retryable).toEqual([{ id: 2, reason: error }]);
+    expect(result.retryable).toEqual([{ id: 2, reason: `HTTP ${status}: Transient failure` }]);
     expect(result.failed).toEqual([]);
   });
 
   it("collects non-retryable HTTP failures such as 404 as failed", async () => {
-    const error = new HttpStatusError(404, "Not found");
-    scriptFetchOutcomes({ 2: [error] });
+    scriptFetchOutcomes({ 2: [new HttpStatusError(404, "Not found")] });
 
     const result = await processInstantGamingTaskIds([1, 2]);
 
     expect(result.processed.map(o => o.vendorsGameId)).toEqual(["1"]);
     expect(result.retryable).toEqual([]);
-    expect(result.failed).toEqual([{ id: 2, reason: error }]);
+    expect(result.failed).toEqual([{ id: 2, reason: "HTTP 404: Not found" }]);
+  });
+
+  it("keeps only a string description of a failure, not the error object", async () => {
+    scriptFetchOutcomes({ 1: [new HttpStatusError(503, "Network error")], 2: [new HttpStatusError(404, "Not found")] });
+
+    const result = await processInstantGamingTaskIds([1, 2]);
+
+    for (const item of [...result.retryable, ...result.failed]) {
+      expect(typeof item.reason).toBe("string");
+    }
   });
 
   it("drops offers with wrong data without retrying them", async () => {
@@ -130,82 +137,69 @@ describe("processInstantGamingTaskIds", () => {
 
 describe("processInstantGamingTask", () => {
   beforeEach(() => {
-    vi.useFakeTimers();
     fetchOfferMock.mockReset();
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("returns all offers without waiting when nothing fails", async () => {
+  it("returns all offers when nothing fails", async () => {
     scriptFetchOutcomes({});
 
-    const result = await processInstantGamingTask(buildTask([1, 2]), {});
+    const result = await processInstantGamingTask(buildTask([1, 2]));
 
     expect(result.map(o => o.vendorsGameId)).toEqual(["1", "2"]);
     expect(fetchOfferMock).toHaveBeenCalledTimes(2);
-    expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("retries HTTP failures once after the cooldown", async () => {
-    scriptFetchOutcomes({ 2: [new HttpStatusError(429, "Too many requests"), "ok"] });
+  it("retries transient failures at the end of the batch without waiting", async () => {
+    vi.useFakeTimers();
+    try {
+      scriptFetchOutcomes({ 2: [new HttpStatusError(429, "Too many requests"), "ok"] });
 
-    const resultPromise = processInstantGamingTask(buildTask([1, 2, 3]), {});
+      const result = await processInstantGamingTask(buildTask([1, 2, 3]));
 
-    await vi.advanceTimersByTimeAsync(config.cooldownMs - 1);
-    expect(fetchOfferMock).toHaveBeenCalledTimes(3);
-
-    await vi.advanceTimersByTimeAsync(1);
-    const result = await resultPromise;
-
-    expect(fetchOfferMock).toHaveBeenCalledTimes(4);
-    expect(fetchOfferMock).toHaveBeenLastCalledWith(2, eCurrency.USD, "http://proxy.test:8080");
-    expect(result.map(o => o.vendorsGameId)).toEqual(["1", "3", "2"]);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(fetchOfferMock.mock.calls.map(call => call[0])).toEqual([1, 2, 3, 2]);
+      expect(fetchOfferMock).toHaveBeenLastCalledWith(2, eCurrency.USD, "http://proxy.test:8080");
+      expect(result.map(o => o.vendorsGameId)).toEqual(["1", "3", "2"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("retries only the failed ids", async () => {
-    scriptFetchOutcomes({ 1: [new HttpStatusError(503, "Network error"), "ok"] });
+  it("gives up an id that fails again on the retry and logs its description", async () => {
+    scriptFetchOutcomes({ 2: [new HttpStatusError(503, "Network error"), new HttpStatusError(503, "Network error")] });
 
-    const resultPromise = processInstantGamingTask(buildTask([1, 2]), {});
-    await vi.runAllTimersAsync();
-    await resultPromise;
-
-    expect(fetchOfferMock.mock.calls.map(call => call[0])).toEqual([1, 2, 1]);
-  });
-
-  it("logs and skips ids that still fail after the retry", async () => {
-    const error = new HttpStatusError(503, "Network error");
-    scriptFetchOutcomes({ 2: [error, error] });
-
-    const resultPromise = processInstantGamingTask(buildTask([1, 2]), {});
-    await vi.runAllTimersAsync();
-    const result = await resultPromise;
+    const result = await processInstantGamingTask(buildTask([1, 2]));
 
     expect(result.map(o => o.vendorsGameId)).toEqual(["1"]);
     expect(fetchOfferMock).toHaveBeenCalledTimes(3);
-    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("Offer 2 could not be processed for task task-1"), error);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("Offer 2 could not be processed for task task-1: HTTP 503: Network error"));
+  });
+
+  it("logs an id that fails permanently on the retry", async () => {
+    scriptFetchOutcomes({ 2: [new HttpStatusError(503, "Network error"), new HttpStatusError(404, "Not found")] });
+
+    const result = await processInstantGamingTask(buildTask([1, 2]));
+
+    expect(result.map(o => o.vendorsGameId)).toEqual(["1"]);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("Offer 2 could not be processed for task task-1: HTTP 404: Not found"));
   });
 
   it("does not retry offers with wrong data", async () => {
     scriptFetchOutcomes({ 1: [new WrongDataError("Wrong platform recieved.")] });
 
-    const result = await processInstantGamingTask(buildTask([1, 2]), {});
+    const result = await processInstantGamingTask(buildTask([1, 2]));
 
     expect(result.map(o => o.vendorsGameId)).toEqual(["2"]);
     expect(fetchOfferMock).toHaveBeenCalledTimes(2);
-    expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("does not wait or retry a 404 and logs it as failed", async () => {
-    const error = new HttpStatusError(404, "Not found");
-    scriptFetchOutcomes({ 1: [error] });
+  it("does not retry a 404 and logs it as failed", async () => {
+    scriptFetchOutcomes({ 1: [new HttpStatusError(404, "Not found")] });
 
-    const result = await processInstantGamingTask(buildTask([1, 2]), {});
+    const result = await processInstantGamingTask(buildTask([1, 2]));
 
     expect(result.map(o => o.vendorsGameId)).toEqual(["2"]);
     expect(fetchOfferMock).toHaveBeenCalledTimes(2);
-    expect(vi.getTimerCount()).toBe(0);
-    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("Offer 1 could not be processed for task task-1"), error);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("Offer 1 could not be processed for task task-1: HTTP 404: Not found"));
   });
 });

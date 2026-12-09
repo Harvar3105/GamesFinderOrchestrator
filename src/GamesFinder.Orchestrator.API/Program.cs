@@ -92,7 +92,9 @@ builder.Services.AddAuthorization(options =>
 
 builder.Services.AddSingleton(new WorkersOptions(
 	instantGamingWorkerCount: builder.Configuration.GetValue<int>("Workers:InstantGamingWorkerCount")!,
-	instantGamingOverrideBatchSize: builder.Configuration.GetValue<int?>("Workers:InstantGamingOverrideBatchSize")
+	instantGamingOverrideBatchSize: builder.Configuration.GetValue<int?>("Workers:InstantGamingOverrideBatchSize"),
+	instantGamingMaxBatchSize: builder.Configuration.GetValue<int?>("Workers:InstantGamingMaxBatchSize")
+		?? throw new InvalidOperationException("Workers:InstantGamingMaxBatchSize is not configured.")
 ));
 
 builder.Services.AddMessaging(builder.Configuration);

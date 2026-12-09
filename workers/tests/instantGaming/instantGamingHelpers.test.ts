@@ -8,9 +8,10 @@ import {
   getDevicesIG,
   getFirstSteamIdFromMediaSourceIG,
   getSteamIdsFromMediaSourcesIG,
+  getVendorsGameNameIG,
   splitIntoBatches,
 } from "../../src/utils/instantGaminghHelpers.js";
-import { parseHtmlToDocument } from "../../src/utils/fetch.js";
+import { JSDOM } from "jsdom";
 import { eCurrency } from "../../src/utils/types/enums/eCurrency.js";
 import { eActivationPlatform } from "../../src/utils/types/enums/eActivationPlatform.js";
 import { eDevice } from "../../src/utils/types/enums/eDevice.js";
@@ -18,7 +19,21 @@ import { eRegion } from "../../src/utils/types/enums/eRegion.js";
 import logger from "../../src/utils/logger.js";
 import { buildInstantGamingPage, InstantGamingPageOptions } from "../fixtures/instantGamingHtml.js";
 
-const pageDocument = (options: InstantGamingPageOptions = {}) => parseHtmlToDocument(buildInstantGamingPage(options));
+const pageDocument = (options: InstantGamingPageOptions = {}) => new JSDOM(buildInstantGamingPage(options)).window.document;
+
+describe("getVendorsGameNameIG", () => {
+  it("returns the product title", () => {
+    expect(getVendorsGameNameIG(pageDocument({ title: "Elden Ring - PC - Steam" }))).toBe("Elden Ring - PC - Steam");
+  });
+
+  it("returns null when there is no title", () => {
+    expect(getVendorsGameNameIG(pageDocument({ title: null }))).toBeNull();
+  });
+
+  it("decodes HTML entities in the title", () => {
+    expect(getVendorsGameNameIG(pageDocument({ title: "Ratchet &amp; Clank - PC" }))).toBe("Ratchet & Clank - PC");
+  });
+});
 
 describe("splitIntoBatches", () => {
   it("splits an array into batches and keeps the remainder in the last batch", () => {

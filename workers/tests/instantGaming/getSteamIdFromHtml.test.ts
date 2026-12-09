@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import getSteamAndGameIdsFromHtml, { getVendorsGameNameFromHtml } from "../../src/utils/getSteamIdFromHtml.js";
+import getSteamAndGameIdsFromHtml from "../../src/utils/getSteamIdFromHtml.js";
 import { fetchJson, HttpStatusError } from "../../src/utils/fetch.js";
 import { config } from "../../src/utils/config.js";
 import { buildInstantGamingPage } from "../fixtures/instantGamingHtml.js";
@@ -11,20 +11,7 @@ vi.mock("../../src/utils/fetch.js", async importOriginal => ({
 
 const fetchJsonMock = vi.mocked(fetchJson);
 const GAME_ID = "5f0c5f4e-3c1a-4d8e-9a59-2f6a8a0c1b11";
-
-describe("getVendorsGameNameFromHtml", () => {
-  it("returns the product title", () => {
-    expect(getVendorsGameNameFromHtml(buildInstantGamingPage({ title: "Elden Ring - PC - Steam" }))).toBe("Elden Ring - PC - Steam");
-  });
-
-  it("returns null when there is no title", () => {
-    expect(getVendorsGameNameFromHtml(buildInstantGamingPage({ title: null }))).toBeNull();
-  });
-
-  it("decodes HTML entities in the title", () => {
-    expect(getVendorsGameNameFromHtml(buildInstantGamingPage({ title: "Ratchet & Clank - PC" }))).toBe("Ratchet & Clank - PC");
-  });
-});
+const TITLE = "Cyberpunk 2077 - PC (Steam)";
 
 describe("getSteamAndGameIdsFromHtml", () => {
   beforeEach(() => {
@@ -35,7 +22,7 @@ describe("getSteamAndGameIdsFromHtml", () => {
     it("resolves the game id by Steam id", async () => {
       fetchJsonMock.mockResolvedValue({ id: GAME_ID, steamId: 1091500 });
 
-      const result = await getSteamAndGameIdsFromHtml(buildInstantGamingPage({ steamMediaIds: [1091500] }));
+      const result = await getSteamAndGameIdsFromHtml(buildInstantGamingPage({ steamMediaIds: [1091500] }), TITLE);
 
       expect(result).toEqual({ steamId: 1091500, gameId: GAME_ID });
       expect(fetchJsonMock).toHaveBeenCalledTimes(1);
@@ -49,7 +36,7 @@ describe("getSteamAndGameIdsFromHtml", () => {
     it("does not fall back to the title lookup when the backend does not know the game", async () => {
       fetchJsonMock.mockRejectedValue(new HttpStatusError(404, "Not Found"));
 
-      const result = await getSteamAndGameIdsFromHtml(buildInstantGamingPage({ steamMediaIds: [1091500] }));
+      const result = await getSteamAndGameIdsFromHtml(buildInstantGamingPage({ steamMediaIds: [1091500] }), TITLE);
 
       expect(result).toBeNull();
       expect(fetchJsonMock).toHaveBeenCalledTimes(1);
@@ -58,7 +45,7 @@ describe("getSteamAndGameIdsFromHtml", () => {
     it("propagates backend errors so the offer can be retried", async () => {
       fetchJsonMock.mockRejectedValue(new HttpStatusError(503, "Backend unavailable"));
 
-      await expect(getSteamAndGameIdsFromHtml(buildInstantGamingPage({ steamMediaIds: [1091500] }))).rejects.toBeInstanceOf(HttpStatusError);
+      await expect(getSteamAndGameIdsFromHtml(buildInstantGamingPage({ steamMediaIds: [1091500] }), TITLE)).rejects.toBeInstanceOf(HttpStatusError);
     });
   });
 
@@ -68,6 +55,7 @@ describe("getSteamAndGameIdsFromHtml", () => {
 
       const result = await getSteamAndGameIdsFromHtml(
         buildInstantGamingPage({ title: "Elden Ring - PC - Steam", steamMediaIds: [] }),
+        "Elden Ring - PC - Steam",
       );
 
       expect(result).toEqual({ steamId: 1245620, gameId: GAME_ID });
@@ -81,13 +69,13 @@ describe("getSteamAndGameIdsFromHtml", () => {
     it("returns null when the backend does not find the game", async () => {
       fetchJsonMock.mockRejectedValue(new HttpStatusError(404, "Not Found"));
 
-      const result = await getSteamAndGameIdsFromHtml(buildInstantGamingPage({ steamMediaIds: [] }));
+      const result = await getSteamAndGameIdsFromHtml(buildInstantGamingPage({ steamMediaIds: [] }), TITLE);
 
       expect(result).toBeNull();
     });
 
     it("returns null without calling the backend when there is no title", async () => {
-      const result = await getSteamAndGameIdsFromHtml(buildInstantGamingPage({ title: null, steamMediaIds: [] }));
+      const result = await getSteamAndGameIdsFromHtml(buildInstantGamingPage({ title: null, steamMediaIds: [] }), null);
 
       expect(result).toBeNull();
       expect(fetchJsonMock).not.toHaveBeenCalled();
@@ -96,14 +84,14 @@ describe("getSteamAndGameIdsFromHtml", () => {
     it("propagates backend errors so the offer can be retried", async () => {
       fetchJsonMock.mockRejectedValue(new HttpStatusError(503, "Backend unavailable"));
 
-      await expect(getSteamAndGameIdsFromHtml(buildInstantGamingPage({ steamMediaIds: [] }))).rejects.toBeInstanceOf(HttpStatusError);
+      await expect(getSteamAndGameIdsFromHtml(buildInstantGamingPage({ steamMediaIds: [] }), TITLE)).rejects.toBeInstanceOf(HttpStatusError);
     });
 
     // FIXME: titles that contain '-' are cut at the first hyphen (see the TODO in getSteamIdFromHtml.ts).
     it("cuts hyphenated titles at the first '-' (current behavior)", async () => {
       fetchJsonMock.mockRejectedValue(new HttpStatusError(404, "Not Found"));
 
-      await getSteamAndGameIdsFromHtml(buildInstantGamingPage({ title: "Spider-Man Remastered - PC - Steam", steamMediaIds: [] }));
+      await getSteamAndGameIdsFromHtml(buildInstantGamingPage({ title: "Spider-Man Remastered - PC - Steam", steamMediaIds: [] }), "Spider-Man Remastered - PC - Steam");
 
       expect(fetchJsonMock.mock.calls[0][0].url).toMatch(/[?&]name=Spider$/);
     });

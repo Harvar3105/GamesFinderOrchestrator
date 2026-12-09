@@ -2,25 +2,23 @@ import { HttpsProxyAgent } from "https-proxy-agent";
 import logger from "./logger.js";
 import { config } from "./config.js";
 import { JSDOM } from 'jsdom';
-import fetch, { AbortError, FetchError } from 'node-fetch';
+import fetch, { AbortError, FetchError, Response } from 'node-fetch';
 
+// Errors carry only a description: response bodies (whole HTML pages) are not kept, because failed ids are held
+// until the end of the task.
 export class HttpStatusError extends Error {
   status: number;
-  body?: string;
-  constructor(status: number, message: string, body?: string) {
+  constructor(status: number, message: string) {
     super(message);
     this.name = 'HttpStatusError';
     this.status = status;
-    this.body = body;
   }
 }
 
 export class WrongDataError extends Error {
-  body?: string;
-  constructor(message: string, body?: string){
+  constructor(message: string){
     super(message);
     this.name = 'WrongDataError';
-    this.body = body;
   }
 }
 
@@ -53,6 +51,11 @@ function buildRequestOptions(timeoutMS: number, method: string = 'GET', proxy?: 
   };
 }
 
+// The body of an error response is not needed: it is drained without being buffered, so the connection is released.
+function discardBody(res: Response) {
+  res.body?.on('error', () => undefined).resume();
+}
+
 function toHttpStatusError(err: unknown, url: string, timeoutMS: number): HttpStatusError {
   if (err instanceof HttpStatusError) return err;
 
@@ -69,14 +72,13 @@ function toHttpStatusError(err: unknown, url: string, timeoutMS: number): HttpSt
 
 export async function fetchJson(params: FetchParams): Promise<any> {
   const timeoutMS = params.timeoutMS ?? config.backendTimeoutMs;
-  var res = null;
-  var body = null;
+  let body: string;
   try {
-    res = await fetch(params.url, buildRequestOptions(timeoutMS, params.method, params.proxy));
+    const res = await fetch(params.url, buildRequestOptions(timeoutMS, params.method, params.proxy));
 
     if (!res.ok) {
-      const body = await res.text().catch(() => undefined);
-      throw new HttpStatusError(res.status, `HTTP ${res.status} ${res.statusText}`, body);
+      discardBody(res);
+      throw new HttpStatusError(res.status, `HTTP ${res.status} ${res.statusText}`);
     }
     body = await res.text();
   } catch (err) {
@@ -88,10 +90,9 @@ export async function fetchJson(params: FetchParams): Promise<any> {
   try {
     return JSON.parse(body);
   } catch (parseErr) {
-    logger.error(`❌Error parsing JSON from ${params.url}`, parseErr);
-    throw new WrongDataError(`Invalid JSON received from ${params.url}`, body);
+    logger.error(`❌Error parsing JSON from ${params.url}: ${parseErr instanceof Error ? parseErr.message : parseErr}`);
+    throw new WrongDataError(`Invalid JSON received from ${params.url}`);
   }
-
 }
 
 export async function fetchHTML(url: string, proxy?: string, timeoutMS: number = 10000): Promise<string> {
@@ -100,8 +101,8 @@ export async function fetchHTML(url: string, proxy?: string, timeoutMS: number =
     const res = await fetch(url, buildRequestOptions(timeoutMS, 'GET', proxy));
 
     if (!res.ok) {
-      const body = await res.text().catch(() => undefined);
-      throw new HttpStatusError(res.status, `Could not fetch HTML from ${url}.`, body);
+      discardBody(res);
+      throw new HttpStatusError(res.status, `Could not fetch HTML from ${url}: HTTP ${res.status} ${res.statusText}`);
     }
     html = await res.text();
   } catch (err) {
@@ -114,10 +115,16 @@ export async function fetchHTML(url: string, proxy?: string, timeoutMS: number =
   return html;
 }
 
-export function parseHtmlToDocument(html: string): Document {
-  const dom = new JSDOM(html, {
-    contentType: 'text/html',
-    pretendToBeVisual: true
-  });
-  return dom.window.document;
+// The scrapers read neither styles nor scripts; removing them keeps jsdom from building a CSSOM and script nodes.
+const STYLE_AND_SCRIPT_ELEMENTS = /<(style|script)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+
+// Parses the page once, lets `read` take plain values out of the document and closes the jsdom window afterwards,
+// so the DOM does not outlive the call. `read` must not return DOM nodes.
+export function readHtmlDocument<T>(html: string, read: (document: Document) => T): T {
+  const dom = new JSDOM(html.replace(STYLE_AND_SCRIPT_ELEMENTS, ''), { contentType: 'text/html' });
+  try {
+    return read(dom.window.document);
+  } finally {
+    dom.window.close();
+  }
 }

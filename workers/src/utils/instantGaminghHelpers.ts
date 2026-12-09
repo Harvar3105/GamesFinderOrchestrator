@@ -23,6 +23,10 @@ export function getFirstSteamIdFromMediaSourceIG(html: string): number | null {
   return match ? Number(match[1]) : null;
 }
 
+export function getVendorsGameNameIG(root: Document | Element): string | null {
+  return root.querySelector('.game-title')?.textContent ?? null;
+}
+
 export function findNoStockElementIG(root: Document | Element | null | undefined): Element | null {
   if (!root) return null;
   try {

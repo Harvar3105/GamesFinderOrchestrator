@@ -93,29 +93,28 @@ public class InstantGamingService : VendorsService<InstantGamingScrapeTask>, IIn
     await PublishTask(selectedVendorIds, batchSize);
   }
 
+  // Ids are spread over the workers, but one task never holds more than InstantGamingMaxBatchSize ids, so a large
+  // request becomes more tasks instead of bigger ones.
   private int GetBatchSize(int totalItems)
   {
-    if (_workersOptions.InstantGamingOverrideBatchSize.HasValue)
-    {
-      return _workersOptions.InstantGamingOverrideBatchSize.Value;
-    }
-
-    else return CalculateBatchSize(totalItems, _workersOptions.InstantGamingWorkerCount);
+    var batchSize = _workersOptions.InstantGamingOverrideBatchSize
+      ?? CalculateBatchSize(totalItems, _workersOptions.InstantGamingWorkerCount);
+    return Math.Clamp(batchSize, 1, _workersOptions.InstantGamingMaxBatchSize);
   }
 
   private async Task<List<long>> RemoveExistingVendorIds(List<long> vendorIds)
   {
-    var existingVendorIds = await _offerRepository.GetAllVendorIds(EVendor.InstantGaming);
+    var existingVendorIds = (await _offerRepository.GetAllVendorIds(EVendor.InstantGaming)).ToHashSet();
     return vendorIds.Where(id => !existingVendorIds.Contains(id)).ToList();
   }
 
   private async Task PublishTask(List<long> vendorIds, int batchSize)
   {
-    for (int i = 0; i < vendorIds.Count(); i += batchSize)
+    foreach (var batch in vendorIds.Chunk(batchSize))
     {
       var task = new InstantGamingScrapeTask
       {
-        VendorsIds = vendorIds.Skip(i).Take(batchSize).ToList(),
+        VendorsIds = batch.ToList(),
         RedisResultKey = TaskRedisKeyPrefix,
       };
       await BatchPublishAsync(task);

@@ -22,7 +22,7 @@ async function startInstantGamingWorker() {
       if (!task) return;
 
       try {
-        const data = await processInstantGamingTask(task, msg);
+        const data = await processInstantGamingTask(task);
 
         if (data.length === 0) {
           logger.info(`⚠️No offers found for task ${task.taskId}, acknowledging without adding to redis.`);

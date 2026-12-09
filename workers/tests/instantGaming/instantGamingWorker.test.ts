@@ -117,7 +117,6 @@ describe("instantGamingWorker", () => {
           proxy: "http://proxy.test:8080",
           vendorsIds: [7741, 7742],
         },
-        msg,
       );
     });
 

@@ -19,8 +19,6 @@ export const config = {
   rabbitUrl: process.env.RABBIT_URL || 'amqp://localhost',
   defaultQueue: process.env.RabbitMQ__DefaultQueue,
 
-  cooldownMs: Number(process.env.COOLDOWN_MS) || 5 * 60 * 1000,
-
   instantGamingRequests: process.env.RabbitMQ__InstantGamingRequestsQueue,
   instantGamingResults: process.env.RabbitMQ__InstantGamingResultsQueue,
 
