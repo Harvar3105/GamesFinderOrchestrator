@@ -2,8 +2,10 @@
 
 GamesFinder Orchestrator is the backend part of GamesFinder (the frontend lives in a separate repository). It is a monorepo with two parts:
 
-- `src/` — ASP.NET Core (.NET 10) backend: REST API with JWT auth, scrape task publishing, result consumption, MongoDB access.
+- `src/` — ASP.NET Core (.NET 10) backend: REST API with JWT auth, scrape task publishing, result consumption, MongoDB access; plus the Ingestor, a .NET worker that fills the Steam catalog.
 - `workers/` — TypeScript (Node, ESM) scrapers that execute tasks received from RabbitMQ.
+
+Ideas for later work are collected in [ROADMAP.md](ROADMAP.md) (no dates).
 
 Currently the system is operated through Swagger, which is also the interface used by the frontend.
 
@@ -44,11 +46,11 @@ Project references: `API → all other projects except Ingestor and Tests`; `Ing
 
 ### Endpoints (`api/[controller]`)
 
-- **Steam**: `POST scrap` (role `admin_gfp`).
+- **Steam**: `POST scrap` (roles `admin,manager`).
 - **Game**: `HEAD /` — game existence check by exactly one of `id`, `steamId`, `name` (`CheckGameExistsRequest`; 200 exists, 404 not found, 400 invalid query; no body); `GET getGameIds` — `{id, steamId}` of a stored game by exactly one of `steamId`, `name` (`GetGameIdsRequest`; by name: the stored game whose `normalized_name` equals a whole-word sequence of the given name, longest match wins, then base games over DLCs; the `HEAD` name check uses the same rule; 404 when not found); `GET tags` — all distinct tags of stored games (`distinct` over `store_metadata.tags`), sorted, cached in `IMemoryCache` for `Cache:TagsMinutes` (default 60); `searchByName` — quick search for name suggestions (case-insensitive partial name match, `limit` up to 50, default 10, no filters or paging, games without offers); `getCatalogPage` — catalog page (`currency` is required: prices are compared and filtered only among offers in that currency, no conversion by design; optional partial name match — omitted or blank `name` gives the start page — combined with `GamesFilter` and `currency`, paged; the offer conditions of `GamesFilter` (`vendor`, `activationPlatforms`, `devices` — any of, `regions` — Global and Unknown offers always match) are built once in `GameOfferFilters` and apply to the same offers that give the price, so the price filter, the price sort and the shown lowest price all come from matching offers; each item is a `CatalogGame`: game, lowest price and `AvailableVendors` — vendors with an available offer, fetched for the whole page in one query; without offers).
 - **GameOffer**: `HEAD exists` — whether an offer of the vendor exists, by the offer identity: `vendor` and `vendorId` (the id of the offer in the vendor system), both required (`GameOfferLookupRequest`; a game id is not accepted, since a game can have several offers of one vendor; 200 exists, 404 not found, 400 invalid query; no body); `GET getOfferId` — `{id}` of the offer, same query as `exists` (`GameOfferLookupRequest`; 404 when not found); `getGameOffer`, `getGameOffers`, `getLowestPrice`; `getAvailableVendors` — distinct vendors of the game's offers with `available = true` (by game Id, not Steam Id; empty list when there are none); `vendors` — all supported vendors (hardcoded).
-- **InstantGaming**: `POST scrapIds`, `scrapRange`, `scrapUpTo` (role `admin_gfp`).
-- **Ingestor** (roles `admin,manager`, like the other worker controllers in code): `POST refreshApps` — body `{ appIds }`, 1 to `IngestorTaskLimits:AppsPerRequest` (100 000) Steam app ids (1 to `uint.MaxValue`), duplicates ignored; split into tasks of `IngestorTaskLimits:AppsPerTask` (200); both limits come from `appsettings.json` of the API (kept in git, no secrets; overridden by environment variables such as `IngestorTaskLimits__AppsPerTask`); 202 with `{ appCount, taskCount }`. `POST syncDelta` — publishes a delta sync from the stored cursor; 202 with `{ sinceChangeNumber }` (null: no cursor yet, the sync only stores the current change number). Both only publish tasks; progress is visible in RabbitMQ and the logs.
+- **InstantGaming**: `POST scrapIds`, `scrapRange`, `scrapUpTo` (roles `admin,manager`).
+- **Ingestor** (roles `admin,manager`): `POST refreshApps` — body `{ appIds }`, 1 to `IngestorTaskLimits:AppsPerRequest` (100 000) Steam app ids (1 to `uint.MaxValue`), duplicates ignored; split into tasks of `IngestorTaskLimits:AppsPerTask` (200); both limits come from `appsettings.json` of the API (kept in git, no secrets; overridden by environment variables such as `IngestorTaskLimits__AppsPerTask`); 202 with `{ appCount, taskCount }`. `POST syncDelta` — publishes a delta sync from the stored cursor; 202 with `{ sinceChangeNumber }` (null: no cursor yet, the sync only stores the current change number). Both only publish tasks; progress is visible in RabbitMQ and the logs.
 - **UserData** (whole controller `[Authorize]`, user Id taken from the `sub` claim, which JwtBearer maps to `ClaimTypes.NameIdentifier`): `GET userData` (returns defaults when no document exists), `PUT preferences`, `POST`/`DELETE hiddenGames/{steamAppId}`, `DELETE steamAccount` (unlink), `DELETE userData` (full removal). Steam linking and scheduled wishlist sync are not implemented yet.
 
 GET endpoints without `[Authorize]` are used by the workers. With `Security:RequireJWT=true` a fallback policy requires authentication for them too, and the workers do not send a token.
@@ -65,7 +67,7 @@ GET endpoints without `[Authorize]` are used by the workers. With `Security:Requ
 
 ### Configuration
 
-`appsettings.{Development,Production}.json` (not in git) and `.env` in the repository root (not in git; used by docker-compose, the workers and the Dockerfile). Sections: `MongoDb`, `Security` (JWT*, RequireJWT, CORS), `SteamApi`, `Workers`, `RabbitMQ`, `Redis`, `Cache` (`TagsMinutes`). In environment variables `__` maps to `:`. `.env.local` (not in git) holds overrides for running the workers outside Docker (see README).
+`appsettings.{Development,Production}.json` (not in git) and `.env` in the repository root (not in git; used by docker-compose, the workers and the Dockerfile). Sections: `MongoDb`, `Security` (JWT*, RequireJWT, CORS), `SteamApi`, `Workers`, `RabbitMQ`, `Redis`, `Cache` (`TagsMinutes`). In environment variables `__` maps to `:`. `.env.local` (not in git) holds overrides for running the workers outside Docker (see README). Settings without secrets are in `appsettings.json` of the API (`IngestorTaskLimits`) and of the Ingestor (`IngestorTaskLimits:AppsPerTask`, `Ingestor`), kept in git; the Ingestor takes `RabbitMQ` and `Redis` from `.env` in the container, or from its own `appsettings.Development.json` (not in git) when run locally.
 
 ## Workers (`workers/src`)
 
@@ -102,13 +104,15 @@ Each worker is a separate process: `npm run steam` / `npm run instantgaming` (in
 
 ## Infrastructure
 
-- Dev: `docker-compose.Development.yml` starts rabbitmq, redis, steam-worker, instantgaming-worker (×5) and gamesfinder-api (`dotnet watch`, port 8082→8080). The `shared-network` network is external.
+- Dev: `docker-compose.Development.yml` starts rabbitmq, redis, steam-worker, instantgaming-worker (×5), ingestor and gamesfinder-api (`dotnet watch`, port 8082→8080). The `shared-network` network is external. Production (`docker-compose.Production.yml`) starts the same services from images built without host mounts.
+- `ingestor` (both compose files): image from `src/GamesFinder.Orchestrator.Ingestor/Dockerfile` (build context: the repository root; copies only Domain, Publisher and Ingestor; runtime image `dotnet/runtime`), no hot reload, `restart: unless-stopped`, memory limit 512M, settings from `.env` (`RabbitMQ`, `Redis`) and its `appsettings.json`.
+- `.dockerignore` keeps `bin/`, `obj/`, `.git/` and `workers/` out of the build context of the .NET images.
 - **MongoDB is not part of compose**; it is reached via `MongoDb:ConnectionString`.
 - RabbitMQ queues: `steam-requests`, `steam-results`, `instantGaming-requests`, `instantGaming-results` (`definitions.json`, not in git); `ingestor-requests`, `ingestor-results`, `ingestor-changes` (names from `RabbitMQ:Ingestor*Queue`, declared durable by the API and the Ingestor).
 
 ## Tests
 
-- Backend: xUnit project `src/GamesFinder.Orchestrator.Tests` (`dotnet test`, NSubstitute for mocks): `Ingestor/` (Steam store item JSON, `SteamAppMapper`), `Services/` (`ScrapeResultsService`). No test touches the network or MongoDB.
+- Backend: xUnit project `src/GamesFinder.Orchestrator.Tests` (`dotnet test`, NSubstitute for mocks): `Ingestor/` (Steam store item JSON, `SteamAppMapper`, `IngestorTaskParser`, `IngestorTaskProcessor` with the Steam session reuse), `Services/` (`ScrapeResultsService`, `IngestorService`). No test touches the network or MongoDB.
 - Workers: Vitest (`npm test`, `npm run test:watch` in `workers/`). Config in `workers/vitest.config.ts`; tests live in `workers/tests/` and are not compiled by `tsc`.
   - `tests/setup.ts` replaces `utils/config.js` (it connects to RabbitMQ/Redis on import) with `tests/mocks/config.ts` and silences the logger via `tests/mocks/logger.ts`. No test touches the network.
   - `tests/fixtures/instantGamingHtml.ts` builds InstantGaming product pages for jsdom.

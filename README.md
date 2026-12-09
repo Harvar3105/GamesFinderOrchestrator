@@ -14,7 +14,7 @@ The orchestrator coordinates with multiple workers to scrape and aggregate game 
 
 | Status | Platform | Coverage | Notes |
 |--------|----------|----------|-------|
-| ✅ Implemented | **Steam** | Full | Store API + SteamSpy integration |
+| ✅ Implemented | **Steam** | Full | Store API + SteamSpy integration (TS worker); Steam catalog via the Ingestor (SteamKit2) |
 | ✅ Implemented | **Instant Gaming** | Full | ~200,000 products via web scraping |
 | 📅 Planned | **G2A** | - | Coming soon |
 
@@ -35,6 +35,17 @@ The orchestrator coordinates with multiple workers to scrape and aggregate game 
 **Notes:**
 - Wishlist feature is planned for future frontend implementation
 - Users must be authenticated via Steam browser login for wishlist access
+
+### Steam (Ingestor)
+
+The Ingestor is a .NET worker (`src/GamesFinder.Orchestrator.Ingestor`) that fills the Steam catalog: games with their Steam offers and prices.
+
+| Property | Details |
+|----------|---------|
+| **Session** | Anonymous Steam session (SteamKit2), PICS for app changes and app info |
+| **Store data** | `IStoreBrowseService/GetItems` (100 apps per request, EUR and USD stores) |
+| **Tags** | `IStoreService/GetTagList` |
+| **Tasks** | `POST api/Ingestor/refreshApps` (list of app ids), `POST api/Ingestor/syncDelta` (apps changed since the last sync) |
 
 ### SteamSpy
 
@@ -59,7 +70,7 @@ The orchestrator coordinates with multiple workers to scrape and aggregate game 
 ## 🛠️ Technology Stack
 
 - **Backend:** .NET (C#)
-- **Workers:** Node.js (TypeScript)
+- **Workers:** Node.js (TypeScript); the Ingestor is a .NET worker (SteamKit2)
 - **Message Queue:** RabbitMQ
 - **Cache:** Redis
 - **Database:** MongoDB
@@ -80,10 +91,17 @@ The orchestrator coordinates with multiple workers to scrape and aggregate game 
 
 ### Configuration
 
-Configuration files are not stored in git and must be created manually:
+Files with secrets are not stored in git and must be created manually:
 
 - `src/GamesFinder.Orchestrator.API/appsettings.Development.json` / `appsettings.Production.json`: backend settings (sections `MongoDb`, `Security`, `SteamApi`, `Workers`, `RabbitMQ`, `Redis`, `Cache`).
-- `.env` in the repository root: used by docker-compose, the workers and the backend container. In environment variables `__` maps to `:`, so `Redis__Host` overrides `Redis:Host` from `appsettings`.
+- `.env` in the repository root: used by docker-compose, the workers, the backend container and the Ingestor container. In environment variables `__` maps to `:`, so `Redis__Host` overrides `Redis:Host` from `appsettings`.
+
+Settings without secrets are kept in git, in `appsettings.json` of a project, and can be overridden the same way:
+
+- `src/GamesFinder.Orchestrator.API/appsettings.json`: `IngestorTaskLimits` (`AppsPerTask` — app ids per Ingestor task, `AppsPerRequest` — app ids per `refreshApps` request).
+- `src/GamesFinder.Orchestrator.Ingestor/appsettings.json`: `IngestorTaskLimits:AppsPerTask` (the largest task the Ingestor accepts; keep it equal to the API value) and `Ingestor` (store countries, timeouts, request delay, Steam endpoints).
+
+The Ingestor needs only the `RabbitMQ` and `Redis` settings from `.env`; it does not access MongoDB.
 
 `.env` template (host names match the compose service/container names):
 
@@ -98,6 +116,9 @@ RabbitMQ__SteamRequestsQueue=steam-requests
 RabbitMQ__SteamResultsQueue=steam-results
 RabbitMQ__InstantGamingRequestsQueue=instantGaming-requests
 RabbitMQ__InstantGamingResultsQueue=instantGaming-results
+RabbitMQ__IngestorRequestsQueue=ingestor-requests
+RabbitMQ__IngestorResultsQueue=ingestor-results
+RabbitMQ__IngestorChangesQueue=ingestor-changes
 
 Redis__Host=redis
 Redis__Port=6379
@@ -144,7 +165,9 @@ docker compose -f docker-compose.Development.yml up --build
 docker compose -f docker-compose.Production.yml up --build -d
 ```
 
-Both variants start RabbitMQ, Redis, the Steam worker, 5 InstantGaming worker replicas and the backend.
+Both variants start RabbitMQ, Redis, the Steam worker, 5 InstantGaming worker replicas, the Ingestor and the backend.
+
+The Ingestor has no hot reload in the dev compose: after a change rebuild it with `docker compose -f docker-compose.Development.yml up --build -d ingestor`. Its container is restarted automatically when it fails, e.g. while Redis or RabbitMQ is not ready yet.
 
 | Service | Address |
 |---------|---------|
@@ -195,9 +218,17 @@ Workers may fail on the very first start while RabbitMQ is still initializing; r
 
    Start several InstantGaming workers to match `Workers:InstantGamingWorkerCount`.
 
+6. Start the Ingestor. Create `src/GamesFinder.Orchestrator.Ingestor/appsettings.Development.json` (not stored in git) with the `RabbitMQ` and `Redis` sections pointing to `localhost`, the same as in the backend, then:
+
+   ```bash
+   DOTNET_ENVIRONMENT=Development dotnet run --project src/GamesFinder.Orchestrator.Ingestor
+   ```
+
 ### Tests
 
 ```bash
+dotnet test src/GamesFinder.Orchestrator.Tests
+
 cd workers
 npm test
 ```
