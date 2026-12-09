@@ -13,6 +13,7 @@ public sealed class IngestorOptionsValidator : IValidateOptions<IngestorOptions>
     if (string.IsNullOrWhiteSpace(options.GenresFilePath)) errors.Add(Missing(nameof(options.GenresFilePath)));
     if (options.ConnectTimeout <= TimeSpan.Zero) errors.Add(NotPositive(nameof(options.ConnectTimeout)));
     if (options.RequestTimeout <= TimeSpan.Zero) errors.Add(NotPositive(nameof(options.RequestTimeout)));
+    if (options.SteamSessionIdleTimeout <= TimeSpan.Zero) errors.Add(NotPositive(nameof(options.SteamSessionIdleTimeout)));
     if (options.RequestDelay < TimeSpan.Zero) errors.Add($"{IngestorOptions.SectionName}:{nameof(options.RequestDelay)} must not be negative.");
     if (options.StoreItemsPerRequest <= 0) errors.Add(NotPositive(nameof(options.StoreItemsPerRequest)));
     if (options.TagsPerApp <= 0) errors.Add(NotPositive(nameof(options.TagsPerApp)));

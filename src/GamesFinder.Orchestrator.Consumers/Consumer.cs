@@ -78,6 +78,10 @@ public abstract class Consumer<TResult> : BackgroundService, IBrockerConsumer
       }
     };
 
+    // Declared like the publishers and the TS workers do (durable, no arguments), so consuming does not fail
+    // before the first result is published.
+    await _channel.QueueDeclareAsync(QueueName, durable: true, exclusive: false, autoDelete: false, arguments: null,
+      cancellationToken: stoppingToken);
     await _channel.BasicConsumeAsync(QueueName, false, consumer);
     await Task.Delay(Timeout.Infinite, stoppingToken);
   }

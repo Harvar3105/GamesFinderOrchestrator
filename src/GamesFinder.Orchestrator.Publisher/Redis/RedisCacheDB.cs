@@ -64,6 +64,14 @@ public class RedisCacheDB
     return result;
   }
   
+  // Appends the items to a Redis list, each serialized as JSON like ListRangeAsync reads it.
+  public async Task ListPushAsync<T>(string key, IEnumerable<T> items)
+  {
+    var values = items.Select(item => (RedisValue)JsonConvert.SerializeObject(item)).ToArray();
+    if (values.Length == 0) return;
+    await _db.ListRightPushAsync(key, values);
+  }
+
   public async Task<bool> ClearKey(string key)
   {
     return await _db.KeyDeleteAsync(key);

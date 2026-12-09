@@ -16,6 +16,9 @@ public sealed class IngestorOptions
 
   public TimeSpan ConnectTimeout { get; set; }
 
+  /// <summary>The Steam session is closed after this long without tasks and opened again by the next task.</summary>
+  public TimeSpan SteamSessionIdleTimeout { get; set; }
+
   public TimeSpan RequestTimeout { get; set; }
 
   /// <summary>Apps per StoreBrowse.GetItems request.</summary>

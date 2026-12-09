@@ -78,6 +78,8 @@ public sealed class SteamAppMapper(IOptions<IngestorOptions> options, SteamGenre
     return new(ESteamAppMappingOutcome.Mapped, game);
   }
 
+  // FIXME: GetItems returns no short description for some apps (e.g. Portal, 400), so they are stored without one.
+  // Planned fix: correct such anomalies manually through the frontend (see Known issues in PROJECT_STRUCTURE.md).
   private static string? GetDescription(SteamStoreItem storeItem)
   {
     var description = WebUtility.HtmlDecode(storeItem.BasicInfo?.ShortDescription)?.Trim();

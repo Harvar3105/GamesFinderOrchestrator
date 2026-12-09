@@ -31,7 +31,8 @@ public class RabbitMqPublisher : IBrockerPublisher
   public async Task PublishAsync(object task, string? queueName = null)
   {
     var connection = await _lazyConnection.Value;
-    var channel = await connection.CreateChannelAsync();
+    // Closed after the publish: a connection allows a limited number of open channels.
+    await using var channel = await connection.CreateChannelAsync();
 
     var targetQueue = queueName ?? _config.DefaultQueue;
 
