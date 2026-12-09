@@ -14,25 +14,60 @@ public class ScrapeResultsService(
   IGameOfferPriceHistoryRepository priceHistoryRepository,
   ILogger<ScrapeResultsService> logger) : IScrapeResultsService
 {
+  // A game is identified by its Steam id: the stored game keeps its Id, and the nested offers of a saved game
+  // get that Id too. The Ingestor does not know stored Ids and sends new ones.
   public async Task SaveGamesAsync(IEnumerable<Game> scrapedGames)
   {
-    var games = scrapedGames.ToList();
-    if (games.Count == 0) return;
+    var scraped = scrapedGames.ToList();
+    if (scraped.Count == 0) return;
 
-    var storedById = (await gamesRepository.GetManyByIdsAsync(games.Select(game => game.Id)))
-      .ToDictionary(game => game.Id);
+    var storedBySteamId = (await gamesRepository.GetBySteamIdsAsync(scraped.Select(game => game.SteamID)))
+      .GroupBy(game => game.SteamID)
+      .ToDictionary(group => group.Key, group => group.OrderBy(game => game.CreatedAt).First());
+    var idBySteamId = storedBySteamId.ToDictionary(pair => pair.Key, pair => pair.Value.Id);
 
-    foreach (var game in games)
+    foreach (var game in scraped)
     {
-      SetMissingPriceTimes(game.InitialPrices, $"game {game.Id}");
-      if (!storedById.TryGetValue(game.Id, out var storedGame)) continue;
+      // A game scraped twice in one batch gets one Id; the last result wins below.
+      game.Id = idBySteamId.TryAdd(game.SteamID, game.Id) ? game.Id : idBySteamId[game.SteamID];
+      foreach (var offer in game.Offers) offer.GameId = game.Id;
+
+      SetMissingPriceTimes(game.InitialPrices, $"game {game.SteamID}");
+      if (!storedBySteamId.TryGetValue(game.SteamID, out var storedGame)) continue;
 
       game.CreatedAt = storedGame.CreatedAt;
       game.InitialPrices = Price.MergeByCurrency(storedGame.InitialPrices, game.InitialPrices);
     }
 
+    var games = scraped.GroupBy(game => game.Id).Select(group => group.Last()).ToList();
     if (!await gamesRepository.SaveOrUpdateManyAsync(games))
       throw new InvalidOperationException("💥Could not save games");
+  }
+
+  public async Task MarkOffersUnavailableAsync(EVendor vendor, IEnumerable<string> vendorsGameIds, DateTime observedAt)
+  {
+    var ids = vendorsGameIds.Distinct().ToList();
+    if (ids.Count == 0) return;
+
+    var offers = (await offersRepository.GetByVendorsIdsAsync(ids, vendor))
+      .Where(offer => offer.Available)
+      .ToList();
+    if (offers.Count == 0) return;
+
+    // The last prices are recorded as unavailable at the observation time.
+    // FIXME: As in SaveOffersAsync, an offer without any price gets no history record.
+    var priceRecords = offers.SelectMany(offer => offer.Prices.Select(price => new GameOfferPriceRecord(
+      offer.Id,
+      new Price { Currency = price.Currency, Amount = price.Amount, UpdatedAt = observedAt },
+      available: false))).ToList();
+    foreach (var offer in offers) offer.Available = false;
+
+    // History goes first, as in SaveOffersAsync: a retry finds the offers still available and repeats the same records.
+    await priceHistoryRepository.InsertIgnoringDuplicatesAsync(priceRecords);
+
+    if (!await offersRepository.SaveOrUpdateManyAsync(offers))
+      throw new InvalidOperationException("💥Could not mark offers unavailable");
+    logger.LogInformation("✅Marked {Count} {Vendor} offers unavailable", offers.Count, vendor);
   }
 
   public async Task SaveOffersAsync(IEnumerable<GameOffer> scrapedOffers)

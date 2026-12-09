@@ -1,3 +1,4 @@
+using GamesFinder.Orchestrator.API.Authorization;
 using GamesFinder.Orchestrator.API.Controllers.Contracts.Steam;
 using GamesFinder.Orchestrator.Domain.Interfaces.Services.ApplicationServices;
 using Microsoft.AspNetCore.Authorization;
@@ -19,7 +20,7 @@ public class SteamController : ControllerBase
   }
 
   [HttpPost("scrap")]
-  [Authorize(Roles = "admin,manager")]
+  [Authorize(Roles = UserRoles.AdminOrManager)]
   public async Task<IActionResult> ScrapSteamIdsAsync([FromBody] SteamRequestModel model)
   {
     try

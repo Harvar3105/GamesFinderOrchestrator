@@ -94,6 +94,31 @@ services:
       replicas: 5
 
   # -----------------------------
+  # Ingestor (.NET worker filling the Steam catalog; no hot reload, rebuild with `up --build ingestor`)
+  # -----------------------------
+  ingestor:
+    build:
+      context: .
+      dockerfile: src/GamesFinder.Orchestrator.Ingestor/Dockerfile
+    container_name: ingestor
+    environment:
+      - DOTNET_ENVIRONMENT=Development
+    env_file:
+      - ./.env
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks:
+      - shared-network
+
+  # -----------------------------
   # Backend / API
   # -----------------------------
   gamesfinder-api:

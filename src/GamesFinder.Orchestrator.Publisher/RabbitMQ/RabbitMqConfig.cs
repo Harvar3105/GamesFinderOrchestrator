@@ -9,6 +9,9 @@ public class RabbitMqConfig
   public string SteamResultsQueue { get; }
   public string InstantGamingRequestsQueue { get; }
   public string InstantGamingResultsQueue { get; }
+  public string IngestorRequestsQueue { get; }
+  public string IngestorResultsQueue { get; }
+  public string IngestorChangesQueue { get; }
   public string UserName { get; }
   public string Password { get; }
 
@@ -20,6 +23,9 @@ public class RabbitMqConfig
     string steamResultsQueue,
     string instantGamingRequestsQueue,
     string instantGamingResultsQueue,
+    string ingestorRequestsQueue,
+    string ingestorResultsQueue,
+    string ingestorChangesQueue,
     string userName,
     string password)
   {
@@ -30,6 +36,9 @@ public class RabbitMqConfig
     SteamResultsQueue = steamResultsQueue;
     InstantGamingRequestsQueue = instantGamingRequestsQueue;
     InstantGamingResultsQueue = instantGamingResultsQueue;
+    IngestorRequestsQueue = ingestorRequestsQueue;
+    IngestorResultsQueue = ingestorResultsQueue;
+    IngestorChangesQueue = ingestorChangesQueue;
     UserName = userName;
     Password = password;
   }

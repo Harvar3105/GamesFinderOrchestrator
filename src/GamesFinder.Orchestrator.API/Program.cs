@@ -10,6 +10,7 @@ using MongoDB.Driver;
 using GamesFinder.Orchestrator.Repositories;
 using GamesFinder.Orchestrator.Domain.Enums;
 using GamesFinder.Orchestrator.Domain.Classes;
+using GamesFinder.Orchestrator.Domain.Classes.Ingestor;
 using GamesFinder.Orchestrator.Repositories.Repositories;
 using GamesFinder.Orchestrator.Publisher.RabbitMQ;
 using GamesFinder.Orchestrator.Domain.Interfaces.Infrastructure;
@@ -101,34 +102,13 @@ builder.Services.AddSingleton(new WorkersOptions(
 	instantGamingOverrideBatchSize: builder.Configuration.GetValue<int?>("Workers:InstantGamingOverrideBatchSize")
 ));
 
-builder.Services.AddSingleton(new RabbitMqConfig(
-	hostName: builder.Configuration.GetValue<string>("RabbitMQ:HostName")!,
-	port: builder.Configuration.GetValue<int>("RabbitMQ:Port"),
-	defaultQueue: builder.Configuration.GetValue<string>("RabbitMQ:DefaultQueue")!,
-	steamRequestsQueue: builder.Configuration.GetValue<string>("RabbitMQ:SteamRequestsQueue")!,
-	steamResultsQueue: builder.Configuration.GetValue<string>("RabbitMQ:SteamResultsQueue")!,
-	instantGamingRequestsQueue: builder.Configuration.GetValue<string>("RabbitMQ:InstantGamingRequestsQueue")!,
-	instantGamingResultsQueue: builder.Configuration.GetValue<string>("RabbitMQ:InstantGamingResultsQueue")!,
-	userName: builder.Configuration.GetValue<string>("RabbitMQ:Username")!,
-	password: builder.Configuration.GetValue<string>("RabbitMQ:Password")!
-));
-builder.Services.AddSingleton(new RedisConfig(
-	host: builder.Configuration.GetValue<string>("Redis:Host")!,
-	port: builder.Configuration.GetValue<int>("Redis:Port"),
-	password: builder.Configuration.GetValue<string>("Redis:Password"),
-	database: builder.Configuration.GetValue<int>("Redis:Database")
-));
-builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
-{
-	var config = sp.GetRequiredService<RedisConfig>();
-	var configurationOptions = new ConfigurationOptions
-	{
-		EndPoints = { $"{config.Host}:{config.Port}" },
-		Password = config.Password,
-		DefaultDatabase = config.Database
-	};
-	return ConnectionMultiplexer.Connect(configurationOptions);
-});
+builder.Services.AddMessaging(builder.Configuration);
+
+builder.Services.AddOptions<IngestorTaskLimits>()
+	.Bind(builder.Configuration.GetSection(IngestorTaskLimits.SectionName))
+	.Validate(limits => limits.AppsPerTask > 0 && limits.AppsPerRequest > 0,
+		$"{IngestorTaskLimits.SectionName}:{nameof(IngestorTaskLimits.AppsPerTask)} and {nameof(IngestorTaskLimits.AppsPerRequest)} must be greater than zero.")
+	.ValidateOnStart();
 
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton(new CacheOptions(
@@ -144,14 +124,14 @@ builder.Services.AddScoped<IGamesWithOffersService, GamesWithOffersService>();
 builder.Services.AddScoped<IScrapeResultsService, ScrapeResultsService>();
 builder.Services.AddScoped<ISteamService, SteamService>();
 builder.Services.AddScoped<IInstantGamingService, InstantGamingService>();
-
-builder.Services.AddSingleton<RedisCacheDB>();
-builder.Services.AddSingleton<IBrockerPublisher, RabbitMqPublisher>();
-builder.Services.AddSingleton<PublisherFactory>();
+builder.Services.AddScoped<IIngestorStateRepository, IngestorStateRepository>();
+builder.Services.AddScoped<IIngestorService, IngestorService>();
 
 builder.Services.AddHostedService<MongoIndexInitializer>();
 builder.Services.AddHostedService<SteamWorkerConsumer>();
 builder.Services.AddHostedService<InstantGamingWorkersConsumer>();
+builder.Services.AddHostedService<IngestorResultsConsumer>();
+builder.Services.AddHostedService<IngestorChangesConsumer>();
 
 
 BsonSerializer.RegisterSerializer(typeof(ECurrency), new EnumSerializer<ECurrency>(BsonType.String));

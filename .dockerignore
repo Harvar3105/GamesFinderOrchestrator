@@ -1,0 +1,7 @@
+# Build context of the .NET images (the repository root). The TS workers use ./workers as their context.
+**/bin/
+**/obj/
+.git/
+.vs/
+.vscode/
+workers/

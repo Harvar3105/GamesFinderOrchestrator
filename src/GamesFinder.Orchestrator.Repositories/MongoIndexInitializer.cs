@@ -30,10 +30,18 @@ public class MongoIndexInitializer(IServiceScopeFactory scopeFactory, ILogger<Mo
 
   private static async Task CreateGameIndexesAsync(IMongoCollection<Game> games, CancellationToken cancellationToken)
   {
-    await games.Indexes.CreateOneAsync(new CreateIndexModel<Game>(
-      Builders<Game>.IndexKeys.Ascending(Game.NormalizedNameElement),
-      new CreateIndexOptions { Name = Game.NormalizedNameElement }),
-      cancellationToken: cancellationToken);
+    var keys = Builders<Game>.IndexKeys;
+    await games.Indexes.CreateManyAsync(
+    [
+      new CreateIndexModel<Game>(
+        keys.Ascending(Game.NormalizedNameElement),
+        new CreateIndexOptions { Name = Game.NormalizedNameElement }),
+      // Saved games are matched to stored ones by Steam id.
+      // TODO: Make it unique once it is confirmed that no game is stored twice.
+      new CreateIndexModel<Game>(
+        keys.Ascending(Game.SteamIdElement),
+        new CreateIndexOptions { Name = Game.SteamIdElement }),
+    ], cancellationToken);
   }
 
   // The unique index defines the offer identity. Its creation fails while the collection holds duplicates.

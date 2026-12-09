@@ -1,6 +1,7 @@
 
 using GamesFinder.Orchestrator.Domain.Classes.Tasks;
 using GamesFinder.Orchestrator.Domain.Classes.Tasks.InstantGaming;
+using GamesFinder.Orchestrator.Domain.Classes.Tasks.Ingestor;
 using GamesFinder.Orchestrator.Domain.Interfaces.Infrastructure;
 using GamesFinder.Orchestrator.Publisher.RabbitMQ;
 using Microsoft.Extensions.Logging;
@@ -26,6 +27,7 @@ public class PublisherFactory
     {
       nameof(SteamScrapeTask) => _config.SteamRequestsQueue,
       nameof(InstantGamingScrapeTask) => _config.InstantGamingRequestsQueue,
+      nameof(IngestorRefreshAppsTask) or nameof(IngestorSyncDeltaTask) => _config.IngestorRequestsQueue,
       _ => throw new ArgumentException("Unknown task type")
     };
 

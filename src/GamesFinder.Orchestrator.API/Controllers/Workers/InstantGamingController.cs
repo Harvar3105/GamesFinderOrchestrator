@@ -1,3 +1,4 @@
+using GamesFinder.Orchestrator.API.Authorization;
 using GamesFinder.Orchestrator.Domain.Interfaces.Services.ApplicationServices;
 using Microsoft.AspNetCore.Authorization;
 using GamesFinder.Orchestrator.API.Controllers.Contracts.InstantGaming;
@@ -19,7 +20,7 @@ public class InstantGamingController : ControllerBase
   }
 
   [HttpPost("scrapIds")]
-  [Authorize(Roles = "admin,manager")]
+  [Authorize(Roles = UserRoles.AdminOrManager)]
   public async Task<IActionResult> ScrapInstantGamingIdsAsync([FromBody] InstantGamingScrapIdsRequest model)
   {
     _logger.LogInformation("Received request to scrap Instant Gaming IDs: {Ids}", string.Join(", ", model.InstantGamingIds));
@@ -36,7 +37,7 @@ public class InstantGamingController : ControllerBase
   }
 
   [HttpPost("scrapRange")]
-  [Authorize(Roles = "admin,manager")]
+  [Authorize(Roles = UserRoles.AdminOrManager)]
   public async Task<IActionResult> ScrapInstantGamingRangeAsync([FromBody] InstantGamingScrapRangeRequest model)
   {
     try
@@ -52,7 +53,7 @@ public class InstantGamingController : ControllerBase
   }
 
   [HttpPost("scrapUpTo")]
-  [Authorize(Roles = "admin,manager")]
+  [Authorize(Roles = UserRoles.AdminOrManager)]
   public async Task<IActionResult> ScrapInstantGamingUpToAsync([FromBody] InstantGamingScrapUpToRequest model)
   {
     try

@@ -1,4 +1,5 @@
 using GamesFinder.Orchestrator.Domain.Classes.Entities;
+using GamesFinder.Orchestrator.Domain.Enums;
 
 namespace GamesFinder.Orchestrator.Domain.Interfaces.DomainServices;
 
@@ -8,4 +9,6 @@ public interface IScrapeResultsService
 {
   Task SaveGamesAsync(IEnumerable<Game> scrapedGames);
   Task SaveOffersAsync(IEnumerable<GameOffer> scrapedOffers);
+  // Marks stored offers the vendor no longer has as unavailable; other fields of the offers are kept.
+  Task MarkOffersUnavailableAsync(EVendor vendor, IEnumerable<string> vendorsGameIds, DateTime observedAt);
 }
