@@ -1,3 +1,4 @@
+using GamesFinder.Orchestrator.API.Authorization;
 using GamesFinder.Orchestrator.API.Controllers.Contracts.Ingestor;
 using GamesFinder.Orchestrator.Domain.Interfaces.Services.ApplicationServices;
 using Microsoft.AspNetCore.Authorization;
@@ -13,7 +14,7 @@ public class IngestorController(ILogger<IngestorController> logger, IIngestorSer
 {
   // Adds or refreshes the listed Steam apps.
   [HttpPost("refreshApps")]
-  [Authorize(Roles = "admin,manager")]
+  [Authorize(Roles = UserRoles.AdminOrManager)]
   public async Task<IActionResult> RefreshAppsAsync([FromBody] IngestorRefreshAppsRequest request)
   {
     try
@@ -31,7 +32,7 @@ public class IngestorController(ILogger<IngestorController> logger, IIngestorSer
 
   // Refreshes the Steam apps changed since the last delta sync.
   [HttpPost("syncDelta")]
-  [Authorize(Roles = "admin,manager")]
+  [Authorize(Roles = UserRoles.AdminOrManager)]
   public async Task<IActionResult> SyncDeltaAsync()
   {
     try
