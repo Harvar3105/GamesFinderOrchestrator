@@ -18,7 +18,7 @@ async function startInstantGamingWorker() {
     async (msg) => {
       if (!msg) return;
 
-      let task: InstantGamingTask | null = parseTask(msg, TaskKind.InstantGaming, channel) as InstantGamingTask | null; // We know it wont be Steam type
+      let task: InstantGamingTask | null = parseTask(msg, TaskKind.InstantGaming, channel) as InstantGamingTask | null;
       if (!task) return;
 
       try {

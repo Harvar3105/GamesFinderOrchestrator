@@ -6,8 +6,6 @@
   "main": "index.js",
   "scripts": {
     "build": "tsc",
-    "steam": "node dist/steam/steamWorker.js",
-    "steam:watch": "nodemon -L --watch dist/steam --ext js --exec node dist/steam/steamWorker.js",
     "instantgaming": "node dist/instantGaming/instantGamingWorker.js",
     "instantgaming:watch": "nodemon -L --watch dist/instantGaming --ext js --exec node dist/instantGaming/instantGamingWorker.js",
     "test": "vitest run",

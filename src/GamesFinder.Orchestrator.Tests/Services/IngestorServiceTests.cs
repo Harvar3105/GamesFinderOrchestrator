@@ -24,7 +24,7 @@ public class IngestorServiceTests
     _broker.When(broker => broker.PublishAsync(Arg.Any<object>(), Arg.Any<string?>()))
       .Do(call => _published.Add((call.ArgAt<object>(0), call.ArgAt<string?>(1))));
 
-    var config = new RabbitMqConfig("localhost", 5672, "default", "steam-requests", "steam-results", "ig-requests", "ig-results",
+    var config = new RabbitMqConfig("localhost", 5672, "default", "ig-requests", "ig-results",
       RequestsQueue, "ingestor-results", "ingestor-changes", "guest", "guest");
     var factory = new PublisherFactory(_broker, NullLoggerFactory.Instance, config);
     var limits = Microsoft.Extensions.Options.Options.Create(new IngestorTaskLimits { AppsPerTask = 200, AppsPerRequest = 100_000 });

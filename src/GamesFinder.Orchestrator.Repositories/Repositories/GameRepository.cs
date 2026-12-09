@@ -88,19 +88,6 @@ public class GameRepository : Repository<Game>, IGameRepository
       .ToListAsync();
   }
 
-  public async Task<List<(long, bool)>> ExistBySteamIdMany(List<long> steamIds)
-  {
-    var filter = Builders<Game>.Filter.In(g => g.SteamID, steamIds);
-    var existingIds = await _collection
-        .Find(filter)
-        .Project(g => g.SteamID)
-        .ToListAsync();
-
-    return steamIds
-        .Select(id => (id, existingIds.Contains(id)))
-        .ToList();
-  }
-
   public async Task<bool> ExistsBySteamIdAsync(long steamId)
   {
     var filter = Builders<Game>.Filter.Eq(g => g.SteamID, steamId);
