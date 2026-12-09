@@ -33,6 +33,16 @@ public class GameRepository : Repository<Game>, IGameRepository
     }
   }
 
+  public async Task<ICollection<Game>> GetBySteamIdsAsync(IEnumerable<long> steamIds)
+  {
+    var steamIdList = steamIds.Distinct().ToList();
+    if (steamIdList.Count == 0) return [];
+
+    return await _collection
+      .Find(Builders<Game>.Filter.In(g => g.SteamID, steamIdList))
+      .ToListAsync();
+  }
+
 
 
   // Exceptions are not swallowed: the workers treat 404 as "not stored" and do not retry it,

@@ -15,6 +15,7 @@ public class Game(
   ) : Entity
 {
   public const string NormalizedNameElement = "normalized_name";
+  public const string SteamIdElement = "steam_id";
 
   [BsonElement("name")]
   public string Name { get; set; } = name;
@@ -27,7 +28,7 @@ public class Game(
 
   [BsonElement("steam_url")]
   public string? SteamURL { get; set; } = steamUrl;
-  [BsonElement("steam_id")]
+  [BsonElement(SteamIdElement)]
   public long SteamID { get; set; } = steamID;
   [BsonElement("in_packages")]
 	public List<long> InPackages { get; set; } = new();

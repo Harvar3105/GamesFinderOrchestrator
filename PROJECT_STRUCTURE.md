@@ -29,7 +29,7 @@ Key points:
 
 ## Backend (`src/GamesFinder.Orchestrator.*`)
 
-Project references: `API → all other projects except Ingestor and Tests`; `Ingestor → Domain, Publisher`; `Tests → Ingestor`; `Services → Domain, Publisher`; `Consumers → Domain, Publisher`; `Repositories → Domain`; `Utils → Domain`. `Domain` depends only on `MongoDB.Bson`.
+Project references: `API → all other projects except Ingestor and Tests`; `Ingestor → Domain, Publisher`; `Tests → Ingestor, Services`; `Services → Domain, Publisher`; `Consumers → Domain, Publisher`; `Repositories → Domain`; `Utils → Domain`. `Domain` depends only on `MongoDB.Bson`.
 
 | Project | Contents |
 |---|---|
@@ -38,7 +38,7 @@ Project references: `API → all other projects except Ingestor and Tests`; `Ing
 | **Publisher** | `PublisherFactory` (maps task type → queue), `WorkerPublisher<T>`, `RabbitMQ/` (config, publisher), `Redis/` (`RedisConfig`, `RedisCacheDB` — Newtonsoft.Json wrapper). |
 | **Consumers** | `Consumer<TResult>` base class: consumes a results queue, loads items from Redis, calls `SaveToDatabaseAsync` (both consumers save through `IScrapeResultsService`), deletes the key, acks (nack with requeue on error). `SteamWorkerConsumer` reads `<key>:games` and `<key>:offers`; `InstantGamingWorkersConsumer` reads `<key>` (list of `GameOffer`). |
 | **Repositories** | `Repository<T>` — generic CRUD over `IMongoCollection`. Collections: `games`, `game_offers`, `game_offer_price_history`, `users_data`. `FilteredRepository` — read-only queries across `games` and `game_offers` (filters, sorting and paging by offer prices). `MongoIndexInitializer` — hosted service, the single place where indexes of all collections are defined; created on startup, registered before the consumers. `MongoDBSettings`. |
-| **Services** | `ApplicationServices/` — `VendorsService<T>` (base), `SteamService`, `InstantGamingService`: task publishing. `DomainServices/` — `GamesWithOffersService` (games joined with offers, paging and filters), `ScrapeResultsService` (stores worker results: merges prices by currency, records price changes), `Service<T,R>` (generic repository wrapper, currently unused). |
+| **Services** | `ApplicationServices/` — `VendorsService<T>` (base), `SteamService`, `InstantGamingService`: task publishing. `DomainServices/` — `GamesWithOffersService` (games joined with offers, paging and filters), `ScrapeResultsService` (stores worker results: matches games to stored ones by Steam id, merges prices by currency, records price changes, marks offers a vendor no longer has as unavailable), `Service<T,R>` (generic repository wrapper, currently unused). |
 | **Utils** | `Annotations/MinimumInstantGamingId` — validation attribute (currently checks only that the value is an int). |
 | **Ingestor** | Separate worker process (Worker SDK) that will fill the Steam catalog, recreated from the former GamesFinderCatalogIngestor repository; work in progress, not wired to queues yet. `Steam/` — `SteamCatalogClient` (anonymous SteamKit2 session for PICS changes and app types; public Steam Web API `IStoreBrowseService/GetItems` for store data and EUR/USD prices, `IStoreService/GetTagList` for tag names), `SteamGenreTable` (genre names from `Assets/steam-genres.csv`), `SteamAppMapper` (a game or DLC becomes a `Game` with a new Id and its Steam offer in `Offers`: initial prices go to `Game.InitialPrices`, final prices to the offer, platform Steam, region Global, Windows → `PC`; free apps cost 0; apps without public data are `Unavailable`, other app types are `Skipped`). `Options/IngestorOptions` — section `Ingestor` (including the Steam Web API base URL and method paths, the store and store image base URLs in `Ingestor:Endpoints`), values in `appsettings.json` of the project (kept in git, no secrets; environment variables such as `Ingestor__RequestDelay` override them), checked on startup by `IngestorOptionsValidator`. The worker does not access MongoDB. |
 
@@ -54,12 +54,12 @@ GET endpoints without `[Authorize]` are used by the workers. With `Security:Requ
 
 ### Data model
 
-- `Game` — Steam-centric record (`steam_id`, SteamSpy metadata in `store_metadata`, `initial_prices` — base Steam prices, one per currency, merged on save like offer prices). `Offers` is `[BsonIgnore]` and is loaded from `game_offers` by `game_id`. `normalized_name` (indexed) is derived from `name` by `GameNameNormalizer` (lowercase words, punctuation removed) on every write; the index is created on API startup by `MongoIndexInitializer`. Documents written before the field existed are not backfilled.
+- `Game` — Steam-centric record (`steam_id` — the game identity, indexed; SteamSpy metadata in `store_metadata`, `initial_prices` — base Steam prices, one per currency, merged on save like offer prices). `Offers` is `[BsonIgnore]` and is loaded from `game_offers` by `game_id`. `normalized_name` (indexed) is derived from `name` by `GameNameNormalizer` (lowercase words, punctuation removed) on every write; the index is created on API startup by `MongoIndexInitializer`. Documents written before the field existed are not backfilled.
 - `GameOffer` — a single vendor's offer: `vendor`, `vendors_game_id`, `available`, `prices` (current price per currency: `currency`, `amount`, `updated_at` — the scrape time set by the worker), `activation_platform`, `devices` (empty when unknown), `activation_region` (coarse regions, `Unknown` by default). Identity is `(vendor, vendors_game_id)` (unique index): a game can have several offers of one vendor. `ScrapeResultsService` resolves the stored offer by this pair, keeps its Id and merges the scraped prices into the stored ones, since a worker scrapes one currency at a time.
 - `game_offer_price_history` — `GameOfferPriceRecord` (`offer_id`, `currency`, `amount`, `available`, `observed_at`), written only when a price is new or its amount or the offer availability changed. It is written before the offer; the unique index `(offer_id, currency, observed_at)` makes a retried consumer message idempotent without transactions.
 - `UserData` — project-specific user data; `Id` is the `sub` from the Identity Server (identity, email and roles are not stored here). Holds the linked `steam_id64`, the synced Steam wishlist (`steam_wishlist`, overwritten on every sync), user-hidden games (`hidden_steam_ids`, survive a sync), sync status and preferences (currency, region). `UserDataRepository` changes it through partial upserts so a sync does not overwrite user edits; bulk operations are disabled in `IUserDataRepository`.
 - Ids are `Guid`s stored as strings in MongoDB; all enums are stored as strings; amounts are stored as `Decimal128`.
-- Workers reuse the Id of a stored game obtained from the backend and generate new Ids (uuid v4) for offers; the backend keeps the Id of a stored offer with the same `(vendor, vendors_game_id)`. Consumers upsert by Id.
+- A saved game keeps the Id of the stored game with the same `steam_id`; its nested offers get that Id as `game_id` (the TS Steam worker still looks the Id up over HTTP, the Ingestor sends new Ids). Workers generate new Ids (uuid v4) for offers; the backend keeps the Id of a stored offer with the same `(vendor, vendors_game_id)`. Consumers upsert by Id.
 - Workers stamp every price with the scrape time (`updatedAt`, ISO 8601), which becomes `observed_at` of the price history.
 
 ### Configuration
@@ -107,7 +107,7 @@ Each worker is a separate process: `npm run steam` / `npm run instantgaming` (in
 
 ## Tests
 
-- Backend: xUnit project `src/GamesFinder.Orchestrator.Tests` (`dotnet test`); so far it covers only the Ingestor (`Ingestor/`).
+- Backend: xUnit project `src/GamesFinder.Orchestrator.Tests` (`dotnet test`, NSubstitute for mocks): `Ingestor/` (Steam store item JSON, `SteamAppMapper`), `Services/` (`ScrapeResultsService`). No test touches the network or MongoDB.
 - Workers: Vitest (`npm test`, `npm run test:watch` in `workers/`). Config in `workers/vitest.config.ts`; tests live in `workers/tests/` and are not compiled by `tsc`.
   - `tests/setup.ts` replaces `utils/config.js` (it connects to RabbitMQ/Redis on import) with `tests/mocks/config.ts` and silences the logger via `tests/mocks/logger.ts`. No test touches the network.
   - `tests/fixtures/instantGamingHtml.ts` builds InstantGaming product pages for jsdom.
