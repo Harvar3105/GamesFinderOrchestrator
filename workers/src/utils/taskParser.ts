@@ -1,9 +1,8 @@
 import { Channel, ConsumeMessage } from "amqplib";
-import { normalizeSteamTask, normalizeInstantGamingTask } from "./types/entities/tasks.js";
+import { normalizeInstantGamingTask } from "./types/entities/tasks.js";
 import logger from './logger.js';
 
 export enum TaskKind {
-  Steam,
   InstantGaming
 }
 
@@ -12,10 +11,6 @@ export function parseTask(msg: ConsumeMessage, type: TaskKind, channel: Channel)
   try{
     const obj = JSON.parse(msg.content.toString());
     switch (type) {
-      case TaskKind.Steam: {
-        result = normalizeSteamTask(obj);
-        break;
-      }
       case TaskKind.InstantGaming: {
         result = normalizeInstantGamingTask(obj);
         break;

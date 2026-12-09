@@ -51,7 +51,7 @@ public class IngestorService(
   {
     if (changes.FullSyncRequired)
     {
-      // TODO: Implement a full sync (e.g. IStoreService/GetAppList with the SteamApi:Key). The cursor stays as it is.
+      // TODO: Implement a full sync (e.g. IStoreService/GetAppList, which needs a Steam Web API key). The cursor stays as it is.
       logger.LogWarning("⚠️Steam requires a full sync since change {ChangeNumber}; a full sync is not implemented yet",
         changes.SinceChangeNumber);
       return;

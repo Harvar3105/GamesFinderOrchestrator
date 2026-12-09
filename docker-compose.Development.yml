@@ -45,30 +45,6 @@ services:
   # -----------------------------
   # Workers
   # -----------------------------
-  steam-worker:
-    build:
-      context: ./workers
-      dockerfile: Dockerfile.dev
-    container_name: steam-worker
-    env_file:
-      - ./.env
-    environment:
-      - NODE_ENV=docker
-    volumes:
-      - ./workers/dist:/app/dist
-      - ./workers/package.json:/app/package.json
-      - ./workers/node_modules:/app/node_modules
-    working_dir: /app
-    command: ["npm", "run", "steam:watch"]
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    # restart: unless-stopped #For some reason fails at first start, loads on second
-    networks:
-      - shared-network
-  
   instantgaming-worker:
     build:
       context: ./workers

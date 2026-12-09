@@ -90,13 +90,6 @@ builder.Services.AddAuthorization(options =>
 });
 
 
-builder.Services.AddSingleton(new SteamOptions(
-	domainName: builder.Configuration.GetValue<string>("SteamApi:Name")!,
-	apiKey: builder.Configuration.GetValue<string>("SteamApi:Key")!,
-	maxRequests: builder.Configuration.GetValue<int>("SteamApi:MaxRequests")!,
-	tagsRquestsDelay: builder.Configuration.GetValue<int>("SteamApi:TagsRquestsDelay")!,
-	cooldownMilliseconds: builder.Configuration.GetValue<int>("SteamApi:CooldownMilliseconds")!
-));
 builder.Services.AddSingleton(new WorkersOptions(
 	instantGamingWorkerCount: builder.Configuration.GetValue<int>("Workers:InstantGamingWorkerCount")!,
 	instantGamingOverrideBatchSize: builder.Configuration.GetValue<int?>("Workers:InstantGamingOverrideBatchSize")
@@ -122,13 +115,11 @@ builder.Services.AddScoped<IUserDataRepository, UserDataRepository>();
 builder.Services.AddScoped<IGameOfferPriceHistoryRepository, GameOfferPriceHistoryRepository>();
 builder.Services.AddScoped<IGamesWithOffersService, GamesWithOffersService>();
 builder.Services.AddScoped<IScrapeResultsService, ScrapeResultsService>();
-builder.Services.AddScoped<ISteamService, SteamService>();
 builder.Services.AddScoped<IInstantGamingService, InstantGamingService>();
 builder.Services.AddScoped<IIngestorStateRepository, IngestorStateRepository>();
 builder.Services.AddScoped<IIngestorService, IngestorService>();
 
 builder.Services.AddHostedService<MongoIndexInitializer>();
-builder.Services.AddHostedService<SteamWorkerConsumer>();
 builder.Services.AddHostedService<InstantGamingWorkersConsumer>();
 builder.Services.AddHostedService<IngestorResultsConsumer>();
 builder.Services.AddHostedService<IngestorChangesConsumer>();

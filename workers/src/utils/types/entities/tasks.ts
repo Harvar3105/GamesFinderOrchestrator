@@ -7,12 +7,6 @@ export interface Task {
   redisResultKey: string;
 }
 
-export interface SteamTask extends Task {
-  gameIds: number[];
-  updateExistingGames: boolean;
-  updateExistingDeals: boolean;
-}
-
 export interface InstantGamingTask extends Task {
   proxy?: string;
   currency?: eCurrency;
@@ -42,15 +36,6 @@ export function normalizeInstantGamingTask(raw: any): InstantGamingTask {
     proxy: raw.Proxy ?? raw.proxy,
     currency: raw.Currency ?? raw.currency,
     vendorsIds: normalizeNumberArray(raw.VendorsIds ?? raw.vendorsIds)
-  };
-}
-
-export function normalizeSteamTask(raw: any): SteamTask {
-  return {
-    ...normalizeBaseTask(raw),
-    updateExistingGames: raw.UpdateExistingGames ?? raw.updateExistingGames,
-    updateExistingDeals: raw.UpdateExistingDeals ?? raw.updateExistingDeals,
-    gameIds: normalizeNumberArray(raw.GameIds ?? raw.gameIds)
   };
 }
 

@@ -25,7 +25,6 @@ public class PublisherFactory
   {
     string queueName = typeof(TTask).Name switch
     {
-      nameof(SteamScrapeTask) => _config.SteamRequestsQueue,
       nameof(InstantGamingScrapeTask) => _config.InstantGamingRequestsQueue,
       nameof(IngestorRefreshAppsTask) or nameof(IngestorSyncDeltaTask) => _config.IngestorRequestsQueue,
       _ => throw new ArgumentException("Unknown task type")

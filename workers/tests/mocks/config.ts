@@ -4,20 +4,12 @@ export const config = {
   rabbitUrl: "amqp://test",
   defaultQueue: "default",
 
-  steamRequests: "steam-requests",
-  steamResults: "steam-results",
-  steamTagsAndGenresRequestDelayMs: 0,
-  steamTagsAndGenresTimeoutMS: 1000,
-  steamApiTimeoutMs: 1000,
-  maxRequests: 200,
   cooldownMs: 5 * 60 * 1000,
 
   instantGamingRequests: "instantGaming-requests",
   instantGamingResults: "instantGaming-results",
 
   backendUrl: "http://backend.test",
-  backendCheckGame: "/api/Game",
-  backendCheckGameOffer: "/api/GameOffer/exists",
   backendGetGameIds: "/api/Game/getGameIds",
   backendTimeoutMs: 1000,
 };

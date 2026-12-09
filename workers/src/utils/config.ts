@@ -19,20 +19,12 @@ export const config = {
   rabbitUrl: process.env.RABBIT_URL || 'amqp://localhost',
   defaultQueue: process.env.RabbitMQ__DefaultQueue,
 
-  steamRequests: process.env.RabbitMQ__SteamRequestsQueue,
-  steamResults: process.env.RabbitMQ__SteamResultsQueue,
-  steamTagsAndGenresRequestDelayMs: Number(process.env.STEAM_TAGS_AND_GENRES_REQUEST_DELAY_MS) || 1000,
-  steamTagsAndGenresTimeoutMS: Number(process.env.STEAM_TAGS_AND_GENRES_TIMEOUT_MS) || 3000,
-  steamApiTimeoutMs: Number(process.env.STEAM_API_TIMEOUT_MS) || 5000,
-  maxRequests: Number(process.env.MAX__REQUESTS) || 200,
   cooldownMs: Number(process.env.COOLDOWN_MS) || 5 * 60 * 1000,
 
   instantGamingRequests: process.env.RabbitMQ__InstantGamingRequestsQueue,
   instantGamingResults: process.env.RabbitMQ__InstantGamingResultsQueue,
 
   backendUrl: process.env.BACKEND_URL,
-  backendCheckGame: process.env.BACKEND_CHECK_GAME,
-  backendCheckGameOffer: process.env.BACKEND_CHECK_GAME_OFFER,
   backendGetGameIds: process.env.BACKEND_GET_GAME_IDS,
   backendTimeoutMs: Number(process.env.BACKEND_TIMEOUT_MS) || 5000,
 };

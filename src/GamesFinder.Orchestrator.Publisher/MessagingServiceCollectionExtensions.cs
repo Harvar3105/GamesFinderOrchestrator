@@ -17,8 +17,6 @@ public static class MessagingServiceCollectionExtensions
       hostName: configuration.GetValue<string>("RabbitMQ:HostName")!,
       port: configuration.GetValue<int>("RabbitMQ:Port"),
       defaultQueue: configuration.GetValue<string>("RabbitMQ:DefaultQueue")!,
-      steamRequestsQueue: configuration.GetValue<string>("RabbitMQ:SteamRequestsQueue")!,
-      steamResultsQueue: configuration.GetValue<string>("RabbitMQ:SteamResultsQueue")!,
       instantGamingRequestsQueue: configuration.GetValue<string>("RabbitMQ:InstantGamingRequestsQueue")!,
       instantGamingResultsQueue: configuration.GetValue<string>("RabbitMQ:InstantGamingResultsQueue")!,
       ingestorRequestsQueue: GetRequired(configuration, "RabbitMQ:IngestorRequestsQueue"),

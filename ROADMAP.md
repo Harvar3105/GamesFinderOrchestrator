@@ -8,7 +8,7 @@ Ideas for later work, without dates or priorities. Code-level details are marked
 
 - **Task status tracking.** Store the status, progress and history of Ingestor tasks (queued, running, done, failed; app counts) and expose them in the API. Now only RabbitMQ (queue length) and the logs show them.
 - **Scheduled delta sync.** Publish `syncDelta` on a schedule instead of by hand.
-- **Full sync.** When Steam reports that the stored change number is too old, request the whole app list (e.g. `IStoreService/GetAppList` with `SteamApi:Key`) instead of only logging a warning.
+- **Full sync.** When Steam reports that the stored change number is too old, request the whole app list (e.g. `IStoreService/GetAppList`, which needs a Steam Web API key) instead of only logging a warning.
 - **Dead-letter queue.** Move dropped tasks (invalid, or failed twice) to a dead-letter queue instead of losing them; the same for the TS workers.
 - **Single-instance guard.** Make sure that only one Ingestor works with Steam at a time (several instances would multiply the request rate).
 - **Dev hot reload.** Run the Ingestor with `dotnet watch` in the dev compose; it needs its own build output, because the API container builds the shared projects in the same mounted `src/`.
@@ -21,10 +21,6 @@ Ideas for later work, without dates or priorities. Code-level details are marked
 - **Configurable store countries.** The euro and dollar store countries are fixed settings now (`Ingestor:EurCountryCode`, `Ingestor:UsdCountryCode`); derive them from a list of wanted currencies.
 - **Genre names from Steam** instead of `Assets/steam-genres.csv`.
 - **Missing descriptions.** `IStoreBrowseService/GetItems` returns no short description for some apps (e.g. Portal); correct such games manually through the frontend.
-
-### Cleanup
-
-- Remove the TS Steam worker once the Ingestor replaces it (separate branch).
 
 ## Messaging
 
