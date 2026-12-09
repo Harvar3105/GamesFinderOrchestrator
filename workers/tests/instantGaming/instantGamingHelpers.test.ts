@@ -186,6 +186,9 @@ describe("getDevicesIG", () => {
     expect(devices("Elden Ring - PS5", playStation)).toEqual([eDevice.PlayStation5]);
     expect(devices("Horizon Zero Dawn - PS4 & PS5", playStation)).toEqual([eDevice.PlayStation4, eDevice.PlayStation5]);
     expect(devices("Ghost of Tsushima - PlayStation 4", playStation)).toEqual([eDevice.PlayStation4]);
+    expect(devices("Marvel's Spider-Man 2 - Playstation5 (PSN)", playStation)).toEqual([eDevice.PlayStation5]);
+    expect(devices("Marvel's Spider-Man 2 - PlayStation®5", playStation)).toEqual([eDevice.PlayStation5]);
+    expect(devices("Marvel's Spider-Man 2 – PS5", playStation)).toEqual([eDevice.PlayStation5]);
   });
 
   it("does not treat Switch 2 products as Switch products", () => {

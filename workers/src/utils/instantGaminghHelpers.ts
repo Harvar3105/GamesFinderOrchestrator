@@ -138,7 +138,11 @@ export function getActivationPlatformIG(root: Document | Element): eActivationPl
 export function getDevicesIG(root: Document | Element): eDevice[] {
   const devices = new Set<eDevice>();
 
-  const titleSegments = (root.querySelector('.game-title')?.textContent ?? '').split(' - ').slice(1);
+  // Trademark signs ("PlayStation®5") would break the word boundaries of the patterns.
+  const titleSegments = (root.querySelector('.game-title')?.textContent ?? '')
+    .replace(/[®™©]/g, '')
+    .split(/\s+[-–—]\s+/)
+    .slice(1);
   for (const segment of titleSegments) {
     for (const [pattern, device] of DEVICE_PATTERNS_IG) {
       if (pattern.test(segment)) devices.add(device);

@@ -56,14 +56,28 @@ describe("fetchInstantGamingOffer", () => {
   });
 
   describe("validation", () => {
-    it("rejects products that are not PC games", async () => {
+    it("accepts console-only products", async () => {
       fetchHTMLMock.mockResolvedValue(buildInstantGamingPage({
         title: "Forza Horizon 5 - Xbox Series X|S",
         platform: { slug: "microsoft-store", href: "https://www.instant-gaming.com/en/xbox/" },
       }));
 
-      await expect(fetchInstantGamingOffer(VENDOR_ID)).rejects.toBeInstanceOf(WrongDataError);
-      expect(getSteamAndGameIdsMock).not.toHaveBeenCalled();
+      const offer = await fetchInstantGamingOffer(VENDOR_ID);
+
+      expect(offer.devices).toEqual([eDevice.XboxSeriesX, eDevice.XboxSeriesS]);
+      expect(offer.activationPlatform).toBe(eActivationPlatform.MicrosoftStore);
+      expect(getSteamAndGameIdsMock).toHaveBeenCalled();
+    });
+
+    it("accepts products whose devices are not named", async () => {
+      fetchHTMLMock.mockResolvedValue(buildInstantGamingPage({
+        title: "Minecraft - Nintendo",
+        platform: { slug: "nintendo-eshop", href: "https://www.instant-gaming.com/en/nintendo/" },
+      }));
+
+      const offer = await fetchInstantGamingOffer(VENDOR_ID);
+
+      expect(offer.devices).toEqual([]);
     });
 
     it("looks the game up with the raw page and the title read from it", async () => {

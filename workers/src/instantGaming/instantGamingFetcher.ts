@@ -51,12 +51,7 @@ export async function fetchInstantGamingOffer(vendorId: number, currency?: eCurr
   const observedAt = new Date().toISOString();
   const page = readInstantGamingPage(html, url);
 
-  // TODO: Accept offers for other devices once games are not Steam-centric.
-  if (!page.devices.includes(eDevice.PC)) {
-    logger.info(`⛔ Skipping offer ${url} because it is not a PC game`);
-    throw new WrongDataError("Wrong platform recieved.");
-  }
-
+  // Offers for any device are accepted (console-only included); devices stay empty when the page does not name them.
   const steamAndGameIds = await getSteamAndGameIdsFromHtml(html, page.title);
   if (!steamAndGameIds || !steamAndGameIds.gameId) {
     logger.error(`❌Could not extract gameId from HTML of ${url}`);
