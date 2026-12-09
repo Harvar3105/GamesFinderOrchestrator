@@ -46,4 +46,10 @@ public sealed class SteamEndpointsOptions
 
   /// <summary>Path of <c>IStoreBrowseService/GetItems</c>, relative to <see cref="WebApiBaseUrl"/>.</summary>
   public string StoreItemsPath { get; set; } = string.Empty;
+
+  /// <summary>Base address of the Steam store pages; must end with a slash.</summary>
+  public Uri? StoreBaseUrl { get; set; }
+
+  /// <summary>Base address of the store item images (header image); must end with a slash.</summary>
+  public Uri? StoreAssetsBaseUrl { get; set; }
 }

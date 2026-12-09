@@ -19,13 +19,20 @@ public sealed class IngestorOptionsValidator : IValidateOptions<IngestorOptions>
 
     var endpoints = options.Endpoints;
     const string endpointsSection = $"{nameof(options.Endpoints)}:";
-    if (endpoints.WebApiBaseUrl is not { IsAbsoluteUri: true } baseUrl || !baseUrl.AbsolutePath.EndsWith('/'))
-      errors.Add($"{IngestorOptions.SectionName}:{endpointsSection}{nameof(endpoints.WebApiBaseUrl)} must be an absolute URL ending with a slash.");
+    if (!IsBaseUrl(endpoints.WebApiBaseUrl)) errors.Add(NotBaseUrl(endpointsSection + nameof(endpoints.WebApiBaseUrl)));
+    if (!IsBaseUrl(endpoints.StoreBaseUrl)) errors.Add(NotBaseUrl(endpointsSection + nameof(endpoints.StoreBaseUrl)));
+    if (!IsBaseUrl(endpoints.StoreAssetsBaseUrl)) errors.Add(NotBaseUrl(endpointsSection + nameof(endpoints.StoreAssetsBaseUrl)));
     if (string.IsNullOrWhiteSpace(endpoints.TagListPath)) errors.Add(Missing(endpointsSection + nameof(endpoints.TagListPath)));
     if (string.IsNullOrWhiteSpace(endpoints.StoreItemsPath)) errors.Add(Missing(endpointsSection + nameof(endpoints.StoreItemsPath)));
 
     return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
   }
+
+  // Relative paths are appended to a base address only when it ends with a slash; otherwise its last segment is dropped.
+  private static bool IsBaseUrl(Uri? url) => url is { IsAbsoluteUri: true } && url.AbsolutePath.EndsWith('/');
+
+  private static string NotBaseUrl(string setting) =>
+    $"{IngestorOptions.SectionName}:{setting} must be an absolute URL ending with a slash.";
 
   private static string Missing(string setting) => $"{IngestorOptions.SectionName}:{setting} is not set.";
 

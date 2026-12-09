@@ -13,6 +13,7 @@ builder.Services.AddSingleton<ISteamCatalogClientFactory, SteamCatalogClientFact
 builder.Services.AddSingleton(serviceProvider => SteamGenreTable.Load(
   Path.Combine(AppContext.BaseDirectory, serviceProvider.GetRequiredService<IOptions<IngestorOptions>>().Value.GenresFilePath),
   serviceProvider.GetRequiredService<ILogger<SteamGenreTable>>()));
+builder.Services.AddSingleton<SteamAppMapper>();
 
 // TODO: Register RabbitMQ, Redis and the consumer of the ingestor-requests queue.
 
