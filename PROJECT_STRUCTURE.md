@@ -29,7 +29,7 @@ Key points:
 
 ## Backend (`src/GamesFinder.Orchestrator.*`)
 
-Project references: `API → all other projects`; `Services → Domain, Publisher`; `Consumers → Domain, Publisher`; `Repositories → Domain`; `Utils → Domain`. `Domain` depends only on `MongoDB.Bson`.
+Project references: `API → all other projects except Ingestor and Tests`; `Ingestor → Domain, Publisher`; `Tests → Ingestor`; `Services → Domain, Publisher`; `Consumers → Domain, Publisher`; `Repositories → Domain`; `Utils → Domain`. `Domain` depends only on `MongoDB.Bson`.
 
 | Project | Contents |
 |---|---|
@@ -40,6 +40,7 @@ Project references: `API → all other projects`; `Services → Domain, Publishe
 | **Repositories** | `Repository<T>` — generic CRUD over `IMongoCollection`. Collections: `games`, `game_offers`, `game_offer_price_history`, `users_data`. `FilteredRepository` — read-only queries across `games` and `game_offers` (filters, sorting and paging by offer prices). `MongoIndexInitializer` — hosted service, the single place where indexes of all collections are defined; created on startup, registered before the consumers. `MongoDBSettings`. |
 | **Services** | `ApplicationServices/` — `VendorsService<T>` (base), `SteamService`, `InstantGamingService`: task publishing. `DomainServices/` — `GamesWithOffersService` (games joined with offers, paging and filters), `ScrapeResultsService` (stores worker results: merges prices by currency, records price changes), `Service<T,R>` (generic repository wrapper, currently unused). |
 | **Utils** | `Annotations/MinimumInstantGamingId` — validation attribute (currently checks only that the value is an int). |
+| **Ingestor** | Separate worker process (Worker SDK) that will fill the Steam catalog, recreated from the former GamesFinderCatalogIngestor repository; work in progress, not wired to queues yet. `Steam/` — `SteamCatalogClient` (anonymous SteamKit2 session for PICS changes and app types; public Steam Web API `IStoreBrowseService/GetItems` for store data and EUR/USD prices, `IStoreService/GetTagList` for tag names), `SteamGenreTable` (genre names from `Assets/steam-genres.csv`). `Options/IngestorOptions` — section `Ingestor` (including the Steam Web API base URL and method paths in `Ingestor:Endpoints`), values in `appsettings.json` of the project (kept in git, no secrets; environment variables such as `Ingestor__RequestDelay` override them), checked on startup by `IngestorOptionsValidator`. The worker does not access MongoDB. |
 
 ### Endpoints (`api/[controller]`)
 
@@ -106,7 +107,7 @@ Each worker is a separate process: `npm run steam` / `npm run instantgaming` (in
 
 ## Tests
 
-- Backend: no tests yet.
+- Backend: xUnit project `src/GamesFinder.Orchestrator.Tests` (`dotnet test`); so far it covers only the Ingestor (`Ingestor/`).
 - Workers: Vitest (`npm test`, `npm run test:watch` in `workers/`). Config in `workers/vitest.config.ts`; tests live in `workers/tests/` and are not compiled by `tsc`.
   - `tests/setup.ts` replaces `utils/config.js` (it connects to RabbitMQ/Redis on import) with `tests/mocks/config.ts` and silences the logger via `tests/mocks/logger.ts`. No test touches the network.
   - `tests/fixtures/instantGamingHtml.ts` builds InstantGaming product pages for jsdom.

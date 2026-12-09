@@ -7,9 +7,11 @@ COPY GamesFinder.sln ./
 COPY src/GamesFinder.Orchestrator.API/*.csproj ./src/GamesFinder.Orchestrator.API/
 COPY src/GamesFinder.Orchestrator.Consumers/*.csproj ./src/GamesFinder.Orchestrator.Consumers/
 COPY src/GamesFinder.Orchestrator.Domain/*.csproj ./src/GamesFinder.Orchestrator.Domain/
+COPY src/GamesFinder.Orchestrator.Ingestor/*.csproj ./src/GamesFinder.Orchestrator.Ingestor/
 COPY src/GamesFinder.Orchestrator.Publisher/*.csproj ./src/GamesFinder.Orchestrator.Publisher/
 COPY src/GamesFinder.Orchestrator.Repositories/*.csproj ./src/GamesFinder.Orchestrator.Repositories/
 COPY src/GamesFinder.Orchestrator.Services/*.csproj ./src/GamesFinder.Orchestrator.Services/
+COPY src/GamesFinder.Orchestrator.Tests/*.csproj ./src/GamesFinder.Orchestrator.Tests/
 COPY src/GamesFinder.Orchestrator.Utils/*.csproj ./src/GamesFinder.Orchestrator.Utils/
 
 # Restore dependencies
