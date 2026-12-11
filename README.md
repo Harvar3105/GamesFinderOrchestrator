@@ -109,7 +109,9 @@ BACKEND_GET_GAME_IDS=/Game/getGameIds
 BACKEND_TIMEOUT_MS=5000
 ```
 
-For the production container also pass the backend settings that are not in `appsettings.Production.json`, e.g. `MongoDb__ConnectionString`, `MongoDb__Database`, `Security__JWTSecret`, `Security__JWTIssuer`, `Security__JWTAudience`.
+For the production container also pass the backend settings that are not in `appsettings.Production.json`, e.g. `MongoDb__ConnectionString`, `MongoDb__Database`, `Security__IdentityServerUrl`, `Security__JWTIssuer`, `Security__JWTAudience`.
+
+Access tokens are issued by the Identity Server and signed with its RSA key. The API validates them with the public keys from `<Security:IdentityServerUrl>/.well-known/openid-configuration` (`http://authserver:8080` inside `shared-network`), so it holds no signing secret. `Security:JWTIssuer` and `Security:JWTAudience` must equal the values configured in the Identity Server.
 
 All compose files use the external network `shared-network`. Create it once:
 
