@@ -58,6 +58,14 @@ builder.Services.AddScoped<IMongoDatabase>(sp =>
 	return client.GetDatabase(settings.Database);
 });
 
+// The Identity Server signs access tokens with an RSA private key and publishes the public keys (JWKS)
+// through its discovery document. JwtBearer downloads and caches them and refetches them when a token
+// carries an unknown "kid", so key rotations on the Identity Server need no change here.
+var identityServerUrl = builder.Configuration.GetValue<string>("Security:IdentityServerUrl");
+if (!Uri.TryCreate(identityServerUrl, UriKind.Absolute, out var identityServerUri)
+		|| (identityServerUri.Scheme != Uri.UriSchemeHttp && identityServerUri.Scheme != Uri.UriSchemeHttps))
+	throw new InvalidOperationException("Security:IdentityServerUrl must be an absolute http(s) URL.");
+
 var twp = new TokenValidationParameters
 {
 	RoleClaimType = ClaimTypes.Role,
@@ -65,12 +73,12 @@ var twp = new TokenValidationParameters
 	ValidateIssuer = true,
 	ValidateAudience = true,
 	ValidateIssuerSigningKey = true,
-	ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
-	ValidIssuer = builder.Configuration.GetValue<string>("Security:JWTIssuer"),
-	ValidAudience = builder.Configuration.GetValue<string>("Security:JWTAudience"),
-	IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
-			builder.Configuration.GetValue<string>("Security:JWTSecret")!
-	)),
+	// A single asymmetric algorithm: an HMAC token keyed with the public key bytes must not pass.
+	ValidAlgorithms = new[] { SecurityAlgorithms.RsaSha256 },
+	ValidIssuer = builder.Configuration.GetValue<string>("Security:JWTIssuer")
+		?? throw new InvalidOperationException("Security:JWTIssuer is not configured."),
+	ValidAudience = builder.Configuration.GetValue<string>("Security:JWTAudience")
+		?? throw new InvalidOperationException("Security:JWTAudience is not configured."),
 	ClockSkew = TimeSpan.FromMinutes(1)
 };
 
@@ -78,7 +86,15 @@ var requireJwt = builder.Configuration.GetValue<bool>("Security:RequireJWT");
 
 // Authentication
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-	.AddJwtBearer(options => {options.TokenValidationParameters = twp;});
+	.AddJwtBearer(options =>
+	{
+		options.MetadataAddress = new Uri(
+			new Uri(identityServerUri.AbsoluteUri.TrimEnd('/') + "/"),
+			".well-known/openid-configuration").AbsoluteUri;
+		// Plain HTTP is allowed for the Identity Server inside shared-network (http://authserver:8080).
+		options.RequireHttpsMetadata = identityServerUri.Scheme == Uri.UriSchemeHttps;
+		options.TokenValidationParameters = twp;
+	});
 builder.Services.AddAuthorization(options =>
 {
 	if (requireJwt)
