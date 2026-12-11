@@ -22,6 +22,9 @@ public class UserData : Entity
   // ISO 3166-1 alpha-2 country code
   [BsonElement("region")]
   public string? Region { get; set; }
+  [BsonElement("profile_picture")]
+  [BsonIgnoreIfNull]
+  public ProfilePicture? ProfilePicture { get; set; }
 
   public UserData() { }
 
