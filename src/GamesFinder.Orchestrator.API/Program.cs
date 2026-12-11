@@ -11,6 +11,7 @@ using GamesFinder.Orchestrator.Repositories;
 using GamesFinder.Orchestrator.Domain.Enums;
 using GamesFinder.Orchestrator.Domain.Classes;
 using GamesFinder.Orchestrator.Domain.Classes.Ingestor;
+using GamesFinder.Orchestrator.Domain.Classes.ProfilePictures;
 using GamesFinder.Orchestrator.Repositories.Repositories;
 using GamesFinder.Orchestrator.Publisher.RabbitMQ;
 using GamesFinder.Orchestrator.Domain.Interfaces.Infrastructure;
@@ -121,6 +122,18 @@ builder.Services.AddOptions<IngestorTaskLimits>()
 		$"{IngestorTaskLimits.SectionName}:{nameof(IngestorTaskLimits.AppsPerTask)} and {nameof(IngestorTaskLimits.AppsPerRequest)} must be greater than zero.")
 	.ValidateOnStart();
 
+builder.Services.AddOptions<ProfilePictureOptions>()
+	.Bind(builder.Configuration.GetSection(ProfilePictureOptions.SectionName))
+	.Validate(p => p.MaxSizeBytes > 0, "ProfilePicture:MaxSizeBytes must be greater than 0.")
+	.Validate(p => p.MinWidth > 0 && p.MinHeight > 0, "ProfilePicture:MinWidth and MinHeight must be greater than 0.")
+	.Validate(p => p.MaxWidth >= p.MinWidth && p.MaxHeight >= p.MinHeight,
+		"ProfilePicture:MaxWidth and MaxHeight must not be less than MinWidth and MinHeight.")
+	.Validate(p => p.AllowedContentTypes.Count > 0, "ProfilePicture:AllowedContentTypes must not be empty.")
+	.Validate(p => p.AllowedContentTypes.All(type =>
+			ProfilePictureOptions.SupportedContentTypes.Contains(type, StringComparer.OrdinalIgnoreCase)),
+		$"Every ProfilePicture:AllowedContentTypes entry must be one of: {string.Join(", ", ProfilePictureOptions.SupportedContentTypes)}.")
+	.ValidateOnStart();
+
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton(new CacheOptions(
 	tagsMinutes: builder.Configuration.GetValue("Cache:TagsMinutes", 60)
@@ -136,6 +149,7 @@ builder.Services.AddScoped<IScrapeResultsService, ScrapeResultsService>();
 builder.Services.AddScoped<IInstantGamingService, InstantGamingService>();
 builder.Services.AddScoped<IIngestorStateRepository, IngestorStateRepository>();
 builder.Services.AddScoped<IIngestorService, IngestorService>();
+builder.Services.AddScoped<IProfilePictureService, ProfilePictureService>();
 
 builder.Services.AddHostedService<MongoIndexInitializer>();
 builder.Services.AddHostedService<InstantGamingWorkersConsumer>();
@@ -191,6 +205,14 @@ if (builder.Environment.IsDevelopment())
 	app.Use(async (context, next) =>
 	{
 		// Enable requests logging
+		// Multipart bodies (profile picture uploads) are binary and are not logged; reading them here would also
+		// lock the request body size limit before ProfilePictureUploadLimitFilter lowers it.
+		if (context.Request.HasFormContentType)
+		{
+			await next();
+			return;
+		}
+
 		context.Request.EnableBuffering();
 		using var reader = new StreamReader(context.Request.Body, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
 		var body = await reader.ReadToEndAsync();

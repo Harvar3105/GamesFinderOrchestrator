@@ -95,7 +95,63 @@ public class UserDataRepository : Repository<UserData>, IUserDataRepository
     return await cursor.ToListAsync();
   }
 
-  private async Task<bool> UpsertAsync(Guid userId, UpdateDefinition<UserData> update)
+  public async Task<UserData?> GetByIdWithoutProfilePictureContentAsync(Guid userId)
+  {
+    return await _collection
+      .Find(u => u.Id == userId)
+      .Project<UserData>(Builders<UserData>.Projection.Exclude(u => u.ProfilePicture!.Content))
+      .FirstOrDefaultAsync();
+  }
+
+  public async Task<ProfilePicture?> GetProfilePictureAsync(Guid userId, CancellationToken cancellationToken = default)
+  {
+    var userData = await _collection
+      .Find(u => u.Id == userId)
+      .Project<UserData>(Builders<UserData>.Projection.Include(u => u.ProfilePicture))
+      .FirstOrDefaultAsync(cancellationToken);
+
+    return userData?.ProfilePicture;
+  }
+
+  public async Task<ProfilePicture?> GetProfilePictureMetadataAsync(Guid userId, CancellationToken cancellationToken = default)
+  {
+    // Every field but the content is listed: MongoDB rejects including "profile_picture" and excluding "profile_picture.content" together.
+    var projection = Builders<UserData>.Projection
+      .Include(u => u.ProfilePicture!.ContentType)
+      .Include(u => u.ProfilePicture!.SizeBytes)
+      .Include(u => u.ProfilePicture!.Width)
+      .Include(u => u.ProfilePicture!.Height)
+      .Include(u => u.ProfilePicture!.ContentHash)
+      .Include(u => u.ProfilePicture!.UpdatedAt);
+
+    var userData = await _collection
+      .Find(u => u.Id == userId)
+      .Project<UserData>(projection)
+      .FirstOrDefaultAsync(cancellationToken);
+
+    return userData?.ProfilePicture;
+  }
+
+  public Task<bool> SetProfilePictureAsync(Guid userId, ProfilePicture profilePicture, CancellationToken cancellationToken = default)
+  {
+    return UpsertAsync(userId, Builders<UserData>.Update.Set(u => u.ProfilePicture, profilePicture), cancellationToken);
+  }
+
+  public async Task<bool> DeleteProfilePictureAsync(Guid userId, CancellationToken cancellationToken = default)
+  {
+    var filter = Builders<UserData>.Filter.And(
+      Builders<UserData>.Filter.Eq(u => u.Id, userId),
+      Builders<UserData>.Filter.Ne(u => u.ProfilePicture, null));
+    var update = Builders<UserData>.Update
+      .Unset(u => u.ProfilePicture)
+      .Set(u => u.UpdatedAt, DateTime.UtcNow);
+
+    var result = await _collection.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
+    return result.ModifiedCount > 0;
+  }
+
+  private async Task<bool> UpsertAsync(Guid userId, UpdateDefinition<UserData> update,
+    CancellationToken cancellationToken = default)
   {
     try
     {
@@ -107,7 +163,8 @@ public class UserDataRepository : Repository<UserData>, IUserDataRepository
       var result = await _collection.UpdateOneAsync(
         u => u.Id == userId,
         update,
-        new UpdateOptions { IsUpsert = true });
+        new UpdateOptions { IsUpsert = true },
+        cancellationToken);
 
       return result.IsAcknowledged;
     }
