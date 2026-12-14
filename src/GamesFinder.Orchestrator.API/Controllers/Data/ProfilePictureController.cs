@@ -72,7 +72,7 @@ public class ProfilePictureController : ControllerBase
       return StatusCode(StatusCodes.Status304NotModified);
 
     var picture = await _profilePictureService.GetAsync(userId, cancellationToken);
-    if (picture?.Content is null) return NotFound();
+    if (picture is null) return NotFound();
 
     return File(picture.Content, picture.ContentType);
   }

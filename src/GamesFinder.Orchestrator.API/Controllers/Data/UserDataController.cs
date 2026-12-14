@@ -24,17 +24,13 @@ public class UserDataController : ControllerBase
   }
 
   [HttpGet("userData")]
-  // includeProfilePicture: also return the profile picture image (base64 in profilePicture.content);
-  // otherwise only its metadata is returned.
-  public async Task<IActionResult> GetUserDataAsync([FromQuery] bool includeProfilePicture = false)
+  public async Task<IActionResult> GetUserDataAsync()
   {
     if (!TryGetUserId(out var userId)) return Unauthorized();
 
     try
     {
-      var userData = (includeProfilePicture
-        ? await _repo.GetByIdAsync(userId)
-        : await _repo.GetByIdWithoutProfilePictureContentAsync(userId)) ?? new UserData(userId);
+      var userData = await _repo.GetByIdWithoutProfilePictureContentAsync(userId) ?? new UserData(userId);
       return Ok(userData);
     }
     catch (Exception ex)

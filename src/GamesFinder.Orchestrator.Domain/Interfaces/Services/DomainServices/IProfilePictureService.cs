@@ -10,7 +10,7 @@ public interface IProfilePictureService
   Task<ProfilePictureUploadResult> UploadAsync(Guid userId, Stream content, CancellationToken cancellationToken = default);
   // The profile picture with its image bytes.
   Task<ProfilePicture?> GetAsync(Guid userId, CancellationToken cancellationToken = default);
-  // The profile picture without its image bytes (Content is null).
+  // The profile picture without its image bytes (Content is empty).
   Task<ProfilePicture?> GetMetadataAsync(Guid userId, CancellationToken cancellationToken = default);
   // False when the user has no profile picture.
   Task<bool> DeleteAsync(Guid userId, CancellationToken cancellationToken = default);

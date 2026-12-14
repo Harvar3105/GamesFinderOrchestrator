@@ -44,7 +44,7 @@ public class ProfilePictureServiceTests
 
     Assert.True(result.Succeeded);
     await _repository.Received(1).SetProfilePictureAsync(UserId, Arg.Is<ProfilePicture>(p =>
-      p.Content!.SequenceEqual(content) &&
+      p.Content.SequenceEqual(content) &&
       p.ContentType == ImageContentTypes.Png &&
       p.Width == 128 && p.Height == 96 &&
       p.SizeBytes == content.Length &&

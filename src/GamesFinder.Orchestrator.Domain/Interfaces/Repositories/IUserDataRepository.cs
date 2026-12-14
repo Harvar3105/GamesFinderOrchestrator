@@ -17,7 +17,7 @@ public interface IUserDataRepository : IRepository<UserData>
   // The user data with the profile picture metadata but without the profile picture image bytes.
   Task<UserData?> GetByIdWithoutProfilePictureContentAsync(Guid userId);
   Task<ProfilePicture?> GetProfilePictureAsync(Guid userId, CancellationToken cancellationToken = default);
-  // The profile picture without its image bytes (Content is null).
+  // The profile picture without its image bytes (Content is empty).
   Task<ProfilePicture?> GetProfilePictureMetadataAsync(Guid userId, CancellationToken cancellationToken = default);
   Task<bool> SetProfilePictureAsync(Guid userId, ProfilePicture profilePicture, CancellationToken cancellationToken = default);
   // False when the user has no profile picture.

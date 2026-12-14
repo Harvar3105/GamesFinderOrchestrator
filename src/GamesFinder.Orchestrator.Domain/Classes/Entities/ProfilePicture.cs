@@ -4,15 +4,14 @@ using MongoDB.Bson.Serialization.Attributes;
 namespace GamesFinder.Orchestrator.Domain.Classes.Entities;
 
 // The uploaded profile picture image, embedded in UserData. Reads that need only the metadata leave Content out
-// (see IUserDataRepository), so Content is null in such results and is then omitted from JSON; otherwise it is
-// serialized as base64.
+// (see IUserDataRepository), so Content is empty in such results.
 // TODO: Decide separately whether a profile picture can be set by an external URL; that option brings SSRF, tracking
 // and content-swap risks and needs its own design.
 public class ProfilePicture
 {
-  [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+  [JsonIgnore]
   [BsonElement("content")]
-  public byte[]? Content { get; set; }
+  public byte[] Content { get; set; } = [];
   [BsonElement("content_type")]
   public string ContentType { get; set; } = null!;
   [BsonElement("size_bytes")]
