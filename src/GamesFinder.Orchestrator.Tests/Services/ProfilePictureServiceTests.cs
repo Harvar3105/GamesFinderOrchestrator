@@ -4,6 +4,7 @@ using GamesFinder.Orchestrator.Domain.Classes.ProfilePictures;
 using GamesFinder.Orchestrator.Domain.Enums;
 using GamesFinder.Orchestrator.Domain.Interfaces.Repositories;
 using GamesFinder.Orchestrator.Services.DomainServices;
+using GamesFinder.Orchestrator.Services.Images;
 using GamesFinder.Orchestrator.Tests.Images;
 using NSubstitute;
 
@@ -13,7 +14,7 @@ public class ProfilePictureServiceTests
 {
   private static readonly Guid UserId = Guid.NewGuid();
 
-  private readonly IUserDataRepository _repository = Substitute.For<IUserDataRepository>();
+  private readonly IProfilePictureRepository _repository = Substitute.For<IProfilePictureRepository>();
   private readonly ProfilePictureOptions _options = new()
   {
     MaxSizeBytes = 1024,
@@ -26,11 +27,11 @@ public class ProfilePictureServiceTests
 
   public ProfilePictureServiceTests()
   {
-    _repository.SetProfilePictureAsync(default, default!, default).ReturnsForAnyArgs(true);
+    _repository.UpsertAsync(default!, default).ReturnsForAnyArgs(true);
   }
 
   private ProfilePictureService CreateService() =>
-    new(_repository, Microsoft.Extensions.Options.Options.Create(_options));
+    new(_repository, new ImageMetadataRemover(), Microsoft.Extensions.Options.Options.Create(_options));
 
   private Task<ProfilePictureUploadResult> UploadAsync(byte[] content) =>
     CreateService().UploadAsync(UserId, new MemoryStream(content));
@@ -43,12 +44,40 @@ public class ProfilePictureServiceTests
     var result = await UploadAsync(content);
 
     Assert.True(result.Succeeded);
-    await _repository.Received(1).SetProfilePictureAsync(UserId, Arg.Is<ProfilePicture>(p =>
+    await _repository.Received(1).UpsertAsync(Arg.Is<ProfilePicture>(p =>
+      p.Id == UserId &&
       p.Content.SequenceEqual(content) &&
       p.ContentType == ImageContentTypes.Png &&
       p.Width == 128 && p.Height == 96 &&
       p.SizeBytes == content.Length &&
       p.ContentHash == Convert.ToHexStringLower(SHA256.HashData(content))), Arg.Any<CancellationToken>());
+  }
+
+  [Fact]
+  public async Task UploadAsync_ImageWithExif_IsStoredWithoutIt()
+  {
+    var content = TestImages.Jpeg(128, 128,
+      TestImages.JpegSegment(0xE1, [.. "Exif\0\0"u8, .. TestImages.ExifTiff(1, "GPS location")]));
+    var expected = TestImages.Jpeg(128, 128);
+
+    var result = await UploadAsync(content);
+
+    Assert.True(result.Succeeded);
+    await _repository.Received(1).UpsertAsync(Arg.Is<ProfilePicture>(p =>
+      p.Content.SequenceEqual(expected) &&
+      p.SizeBytes == expected.Length &&
+      p.ContentHash == Convert.ToHexStringLower(SHA256.HashData(expected))), Arg.Any<CancellationToken>());
+  }
+
+  [Fact]
+  public async Task UploadAsync_TruncatedImage_IsCorrupted()
+  {
+    var content = TestImages.Jpeg(128, 128);
+
+    var result = await UploadAsync(content[..^2]);
+
+    Assert.Equal(EProfilePictureUploadError.Corrupted, result.Error);
+    await _repository.DidNotReceiveWithAnyArgs().UpsertAsync(default!, default);
   }
 
   [Fact]
@@ -93,13 +122,13 @@ public class ProfilePictureServiceTests
   {
     await UploadAsync(TestImages.Png(10, 10));
 
-    await _repository.DidNotReceiveWithAnyArgs().SetProfilePictureAsync(default, default!, default);
+    await _repository.DidNotReceiveWithAnyArgs().UpsertAsync(default!, default);
   }
 
   [Fact]
   public async Task UploadAsync_StorageFailure_IsReported()
   {
-    _repository.SetProfilePictureAsync(default, default!, default).ReturnsForAnyArgs(false);
+    _repository.UpsertAsync(default!, default).ReturnsForAnyArgs(false);
 
     Assert.Equal(EProfilePictureUploadError.StorageFailed, (await UploadAsync(TestImages.Jpeg(128, 128))).Error);
   }

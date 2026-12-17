@@ -3,7 +3,7 @@ using GamesFinder.Orchestrator.Domain.Classes.Entities;
 
 namespace GamesFinder.Orchestrator.Domain.Interfaces.DomainServices;
 
-// Profile pictures of users, stored in their UserData.
+// Profile pictures of users, stored apart from UserData (see ProfilePicture).
 public interface IProfilePictureService
 {
   // Validates the image (size, format detected from the content, dimensions) and replaces the user's profile picture.

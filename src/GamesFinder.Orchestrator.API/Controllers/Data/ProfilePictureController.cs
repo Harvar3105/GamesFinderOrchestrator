@@ -1,5 +1,3 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using GamesFinder.Orchestrator.API.Authorization;
 using GamesFinder.Orchestrator.API.Controllers.Contracts.ProfilePictures;
 using GamesFinder.Orchestrator.API.Filters;
@@ -11,7 +9,7 @@ using Microsoft.Net.Http.Headers;
 
 namespace GamesFinder.Orchestrator.API.Controllers.Data;
 
-// The profile picture is stored in the user's UserData (users_data), keyed by the `sub` of the Identity Server.
+// The profile picture is stored in its own collection (profile_pictures), keyed by the `sub` of the Identity Server.
 [ApiController]
 [Authorize]
 [Route("api/[controller]")]
@@ -33,7 +31,7 @@ public class ProfilePictureController : ControllerBase
   // TODO: Add a per-user rate limit for uploads.
   public async Task<IActionResult> UploadAsync([FromForm] UploadProfilePictureRequest request, CancellationToken cancellationToken)
   {
-    if (!TryGetUserId(out var userId)) return Unauthorized();
+    if (!User.TryGetUserId(out var userId)) return Unauthorized();
 
     await using var content = request.File.OpenReadStream();
     var result = await _profilePictureService.UploadAsync(userId, content, cancellationToken);
@@ -46,6 +44,7 @@ public class ProfilePictureController : ControllerBase
       EProfilePictureUploadError.UnknownFormat => BadRequest("File is not a supported image!"),
       EProfilePictureUploadError.FormatNotAllowed => BadRequest("Image format is not allowed!"),
       EProfilePictureUploadError.DimensionsOutOfRange => BadRequest("Image dimensions are out of the allowed range!"),
+      EProfilePictureUploadError.Corrupted => BadRequest("Image file is corrupted!"),
       EProfilePictureUploadError.StorageFailed => Problem("An error occurred while processing your request."),
       _ => throw new InvalidOperationException($"Unhandled upload error {result.Error}.")
     };
@@ -80,7 +79,7 @@ public class ProfilePictureController : ControllerBase
   [HttpDelete]
   public async Task<IActionResult> DeleteAsync(CancellationToken cancellationToken)
   {
-    if (!TryGetUserId(out var userId)) return Unauthorized();
+    if (!User.TryGetUserId(out var userId)) return Unauthorized();
 
     return await _profilePictureService.DeleteAsync(userId, cancellationToken) ? NoContent() : NotFound();
   }
@@ -95,15 +94,8 @@ public class ProfilePictureController : ControllerBase
   {
     if (!await _profilePictureService.DeleteAsync(userId, cancellationToken)) return NotFound();
 
-    TryGetUserId(out var moderatorId);
+    User.TryGetUserId(out var moderatorId);
     _logger.LogInformation("✅ Profile picture of user {UserId} was deleted by moderator {ModeratorId}", userId, moderatorId);
     return NoContent();
-  }
-
-  // JwtBearer maps `sub` to ClaimTypes.NameIdentifier unless MapInboundClaims is disabled
-  private bool TryGetUserId(out Guid userId)
-  {
-    var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier) ?? User.FindFirst(JwtRegisteredClaimNames.Sub);
-    return Guid.TryParse(userIdClaim?.Value, out userId);
   }
 }

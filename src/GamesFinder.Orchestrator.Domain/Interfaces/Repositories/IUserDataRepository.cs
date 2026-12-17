@@ -14,12 +14,4 @@ public interface IUserDataRepository : IRepository<UserData>
   Task<bool> UpdatePreferencesAsync(Guid userId, ECurrency preferredCurrency, string? region);
   Task<ICollection<UserData>> GetStaleWishlistsAsync(DateTime syncedBefore, int limit);
   Task<ICollection<long>> GetDistinctWishlistSteamAppIdsAsync();
-  // The user data with the profile picture metadata but without the profile picture image bytes.
-  Task<UserData?> GetByIdWithoutProfilePictureContentAsync(Guid userId);
-  Task<ProfilePicture?> GetProfilePictureAsync(Guid userId, CancellationToken cancellationToken = default);
-  // The profile picture without its image bytes (Content is empty).
-  Task<ProfilePicture?> GetProfilePictureMetadataAsync(Guid userId, CancellationToken cancellationToken = default);
-  Task<bool> SetProfilePictureAsync(Guid userId, ProfilePicture profilePicture, CancellationToken cancellationToken = default);
-  // False when the user has no profile picture.
-  Task<bool> DeleteProfilePictureAsync(Guid userId, CancellationToken cancellationToken = default);
 }
