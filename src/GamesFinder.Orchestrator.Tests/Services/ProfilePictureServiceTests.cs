@@ -13,7 +13,7 @@ public class ProfilePictureServiceTests
 {
   private static readonly Guid UserId = Guid.NewGuid();
 
-  private readonly IUserDataRepository _repository = Substitute.For<IUserDataRepository>();
+  private readonly IProfilePictureRepository _repository = Substitute.For<IProfilePictureRepository>();
   private readonly ProfilePictureOptions _options = new()
   {
     MaxSizeBytes = 1024,
@@ -26,7 +26,7 @@ public class ProfilePictureServiceTests
 
   public ProfilePictureServiceTests()
   {
-    _repository.SetProfilePictureAsync(default, default!, default).ReturnsForAnyArgs(true);
+    _repository.UpsertAsync(default!, default).ReturnsForAnyArgs(true);
   }
 
   private ProfilePictureService CreateService() =>
@@ -43,7 +43,8 @@ public class ProfilePictureServiceTests
     var result = await UploadAsync(content);
 
     Assert.True(result.Succeeded);
-    await _repository.Received(1).SetProfilePictureAsync(UserId, Arg.Is<ProfilePicture>(p =>
+    await _repository.Received(1).UpsertAsync(Arg.Is<ProfilePicture>(p =>
+      p.Id == UserId &&
       p.Content.SequenceEqual(content) &&
       p.ContentType == ImageContentTypes.Png &&
       p.Width == 128 && p.Height == 96 &&
@@ -93,13 +94,13 @@ public class ProfilePictureServiceTests
   {
     await UploadAsync(TestImages.Png(10, 10));
 
-    await _repository.DidNotReceiveWithAnyArgs().SetProfilePictureAsync(default, default!, default);
+    await _repository.DidNotReceiveWithAnyArgs().UpsertAsync(default!, default);
   }
 
   [Fact]
   public async Task UploadAsync_StorageFailure_IsReported()
   {
-    _repository.SetProfilePictureAsync(default, default!, default).ReturnsForAnyArgs(false);
+    _repository.UpsertAsync(default!, default).ReturnsForAnyArgs(false);
 
     Assert.Equal(EProfilePictureUploadError.StorageFailed, (await UploadAsync(TestImages.Jpeg(128, 128))).Error);
   }

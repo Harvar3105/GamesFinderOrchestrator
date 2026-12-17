@@ -143,6 +143,8 @@ builder.Services.AddScoped<IGameRepository, GameRepository>();
 builder.Services.AddScoped<IGameOfferRepository, GameOfferRepository>();
 builder.Services.AddScoped<IFilteredRepository, FilteredRepository>();
 builder.Services.AddScoped<IUserDataRepository, UserDataRepository>();
+builder.Services.AddScoped<IProfilePictureRepository, ProfilePictureRepository>();
+builder.Services.AddScoped<IUserAccountRepository, UserAccountRepository>();
 builder.Services.AddScoped<IGameOfferPriceHistoryRepository, GameOfferPriceHistoryRepository>();
 builder.Services.AddScoped<IGamesWithOffersService, GamesWithOffersService>();
 builder.Services.AddScoped<IScrapeResultsService, ScrapeResultsService>();

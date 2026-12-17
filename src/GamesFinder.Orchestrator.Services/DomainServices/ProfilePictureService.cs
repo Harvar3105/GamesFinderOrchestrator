@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace GamesFinder.Orchestrator.Services.DomainServices;
 
-public class ProfilePictureService(IUserDataRepository userDataRepository, IOptions<ProfilePictureOptions> options) : IProfilePictureService
+public class ProfilePictureService(IProfilePictureRepository profilePictureRepository, IOptions<ProfilePictureOptions> options) : IProfilePictureService
 {
   private const int ReadBufferSize = 81920;
 
@@ -35,7 +35,7 @@ public class ProfilePictureService(IUserDataRepository userDataRepository, IOpti
 
     // TODO: Re-encode the image on the server (e.g. with SkiaSharp) to drop EXIF metadata such as GPS location,
     // discard data appended after the image and normalize the stored size; only the header is validated now.
-    var profilePicture = new ProfilePicture
+    var profilePicture = new ProfilePicture(userId)
     {
       Content = bytes,
       ContentType = image.ContentType,
@@ -46,20 +46,20 @@ public class ProfilePictureService(IUserDataRepository userDataRepository, IOpti
       UpdatedAt = DateTime.UtcNow
     };
 
-    if (!await userDataRepository.SetProfilePictureAsync(userId, profilePicture, cancellationToken))
+    if (!await profilePictureRepository.UpsertAsync(profilePicture, cancellationToken))
       return ProfilePictureUploadResult.Failure(EProfilePictureUploadError.StorageFailed);
 
     return ProfilePictureUploadResult.Success(profilePicture);
   }
 
   public Task<ProfilePicture?> GetAsync(Guid userId, CancellationToken cancellationToken = default) =>
-    userDataRepository.GetProfilePictureAsync(userId, cancellationToken);
+    profilePictureRepository.GetAsync(userId, cancellationToken);
 
   public Task<ProfilePicture?> GetMetadataAsync(Guid userId, CancellationToken cancellationToken = default) =>
-    userDataRepository.GetProfilePictureMetadataAsync(userId, cancellationToken);
+    profilePictureRepository.GetMetadataAsync(userId, cancellationToken);
 
   public Task<bool> DeleteAsync(Guid userId, CancellationToken cancellationToken = default) =>
-    userDataRepository.DeleteProfilePictureAsync(userId, cancellationToken);
+    profilePictureRepository.DeleteAsync(userId, cancellationToken);
 
   // Null when the content is larger than maxBytes; reading stops there.
   private static async Task<byte[]?> ReadWithLimitAsync(Stream content, long maxBytes,
