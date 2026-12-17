@@ -21,6 +21,8 @@ using GamesFinder.Orchestrator.Publisher;
 using GamesFinder.Orchestrator.Consumers;
 using GamesFinder.Orchestrator.Services.DomainServices;
 using GamesFinder.Orchestrator.Domain.Interfaces.DomainServices;
+using GamesFinder.Orchestrator.Domain.Interfaces.Images;
+using GamesFinder.Orchestrator.Services.Images;
 using GamesFinder.Orchestrator.Domain.Interfaces.Services.ApplicationServices;
 using GamesFinder.Orchestrator.Services.ApplicationServices;
 using GamesFinder.Orchestrator.Domain.Interfaces.Repositories;
@@ -151,6 +153,7 @@ builder.Services.AddScoped<IScrapeResultsService, ScrapeResultsService>();
 builder.Services.AddScoped<IInstantGamingService, InstantGamingService>();
 builder.Services.AddScoped<IIngestorStateRepository, IngestorStateRepository>();
 builder.Services.AddScoped<IIngestorService, IngestorService>();
+builder.Services.AddSingleton<IImageMetadataRemover, ImageMetadataRemover>();
 builder.Services.AddScoped<IProfilePictureService, ProfilePictureService>();
 
 builder.Services.AddHostedService<MongoIndexInitializer>();

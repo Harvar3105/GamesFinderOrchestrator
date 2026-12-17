@@ -44,6 +44,7 @@ public class ProfilePictureController : ControllerBase
       EProfilePictureUploadError.UnknownFormat => BadRequest("File is not a supported image!"),
       EProfilePictureUploadError.FormatNotAllowed => BadRequest("Image format is not allowed!"),
       EProfilePictureUploadError.DimensionsOutOfRange => BadRequest("Image dimensions are out of the allowed range!"),
+      EProfilePictureUploadError.Corrupted => BadRequest("Image file is corrupted!"),
       EProfilePictureUploadError.StorageFailed => Problem("An error occurred while processing your request."),
       _ => throw new InvalidOperationException($"Unhandled upload error {result.Error}.")
     };
