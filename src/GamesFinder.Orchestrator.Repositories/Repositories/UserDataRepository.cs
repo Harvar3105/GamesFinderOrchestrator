@@ -14,7 +14,7 @@ public class UserDataRepository : Repository<UserData>, IUserDataRepository
   {
   }
 
-  public Task<bool> LinkSteamAccountAsync(Guid userId, long steamId64)
+  public Task<bool> LinkSteamAccountAsync(Guid userId, string steamId64)
   {
     var update = Builders<UserData>.Update
       .Set(u => u.SteamId64, steamId64)

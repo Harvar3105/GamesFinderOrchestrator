@@ -5,7 +5,7 @@ namespace GamesFinder.Orchestrator.Domain.Interfaces.Repositories;
 
 public interface IUserDataRepository : IRepository<UserData>
 {
-  Task<bool> LinkSteamAccountAsync(Guid userId, long steamId64);
+  Task<bool> LinkSteamAccountAsync(Guid userId, string steamId64);
   Task<bool> UnlinkSteamAccountAsync(Guid userId);
   Task<bool> ReplaceWishlistAsync(Guid userId, IEnumerable<WishlistItem> wishlist, EWishlistSyncStatus status);
   Task<bool> SetWishlistSyncStatusAsync(Guid userId, EWishlistSyncStatus status);

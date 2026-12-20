@@ -7,7 +7,7 @@ namespace GamesFinder.Orchestrator.Domain.Classes.Entities;
 public class UserData : Entity
 {
   [BsonElement("steam_id64")]
-  public long? SteamId64 { get; set; }
+  public string? SteamId64 { get; set; }
   [BsonElement("wishlist_synced_at")]
   public DateTime? WishlistSyncedAt { get; set; }
   [BsonElement("wishlist_sync_status")]
