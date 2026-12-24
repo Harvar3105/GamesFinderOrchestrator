@@ -1,4 +1,5 @@
 using GamesFinder.Orchestrator.Domain.Classes.Entities;
+using GamesFinder.Orchestrator.Domain.Classes.Entities.Integrations;
 using GamesFinder.Orchestrator.Repositories.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -22,6 +23,8 @@ public class MongoIndexInitializer(IServiceScopeFactory scopeFactory, ILogger<Mo
     await CreateGameOfferIndexesAsync(database.GetCollection<GameOffer>(GameOfferRepository.CollectionName), cancellationToken);
     await CreatePriceHistoryIndexesAsync(
       database.GetCollection<GameOfferPriceRecord>(GameOfferPriceHistoryRepository.CollectionName), cancellationToken);
+    await CreateUserIntegrationIndexesAsync(
+      database.GetCollection<UserIntegration>(UserIntegrationRepository.CollectionName), cancellationToken);
 
     logger.LogInformation("✅ MongoDB indexes ensured");
   }
@@ -69,5 +72,24 @@ public class MongoIndexInitializer(IServiceScopeFactory scopeFactory, ILogger<Mo
         .Ascending(GameOfferPriceRecord.ObservedAtElement),
       new CreateIndexOptions { Name = "offer_id_currency_observed_at", Unique = true }),
       cancellationToken: cancellationToken);
+  }
+
+  // A user links at most one account of a platform, and a platform account belongs to at most one user. The first
+  // index also serves the lookups of a user's integrations.
+  // TODO: Add an index on the external app ids of wishlist items once missing games are matched again after the
+  // catalog gets them.
+  private static async Task CreateUserIntegrationIndexesAsync(IMongoCollection<UserIntegration> integrations,
+    CancellationToken cancellationToken)
+  {
+    var keys = Builders<UserIntegration>.IndexKeys;
+    await integrations.Indexes.CreateManyAsync(
+    [
+      new CreateIndexModel<UserIntegration>(
+        keys.Ascending(UserIntegration.UserIdElement).Ascending(UserIntegration.PlatformElement),
+        new CreateIndexOptions { Name = "user_id_platform", Unique = true }),
+      new CreateIndexModel<UserIntegration>(
+        keys.Ascending(UserIntegration.PlatformElement).Ascending(UserIntegration.ExternalUserIdElement),
+        new CreateIndexOptions { Name = "platform_external_user_id", Unique = true }),
+    ], cancellationToken);
   }
 }

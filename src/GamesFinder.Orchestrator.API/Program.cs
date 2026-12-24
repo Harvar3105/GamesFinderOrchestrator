@@ -147,6 +147,9 @@ builder.Services.AddScoped<IFilteredRepository, FilteredRepository>();
 builder.Services.AddScoped<IUserDataRepository, UserDataRepository>();
 builder.Services.AddScoped<IProfilePictureRepository, ProfilePictureRepository>();
 builder.Services.AddScoped<IUserAccountRepository, UserAccountRepository>();
+builder.Services.AddScoped<IUserIntegrationRepository, UserIntegrationRepository>();
+builder.Services.AddScoped<IUserWishlistService, UserWishlistService>();
+builder.Services.AddScoped<IUserIntegrationService, UserIntegrationService>();
 builder.Services.AddScoped<IGameOfferPriceHistoryRepository, GameOfferPriceHistoryRepository>();
 builder.Services.AddScoped<IGamesWithOffersService, GamesWithOffersService>();
 builder.Services.AddScoped<IScrapeResultsService, ScrapeResultsService>();
@@ -167,6 +170,7 @@ BsonSerializer.RegisterSerializer(typeof(EVendor), new EnumSerializer<EVendor>(B
 BsonSerializer.RegisterSerializer(typeof(EActivationPlatform), new EnumSerializer<EActivationPlatform>(BsonType.String));
 BsonSerializer.RegisterSerializer(typeof(EDevice), new EnumSerializer<EDevice>(BsonType.String));
 BsonSerializer.RegisterSerializer(typeof(ERegion), new EnumSerializer<ERegion>(BsonType.String));
+UserIntegrationRepository.RegisterBsonMappings();
 
 builder.WebHost.ConfigureKestrel(options =>
 {

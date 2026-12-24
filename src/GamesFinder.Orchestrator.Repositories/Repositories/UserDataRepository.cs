@@ -10,59 +10,54 @@ public class UserDataRepository : Repository<UserData>, IUserDataRepository
 {
   public const string CollectionName = "users_data";
 
+  private const int DuplicateKeyErrorCode = 11000;
+
   public UserDataRepository(IMongoDatabase database, ILogger<Repository<UserData>> logger) : base(database, CollectionName, logger)
   {
   }
 
-  public Task<bool> LinkSteamAccountAsync(Guid userId, string steamId64)
+  // Throws on failures other than a concurrent change: retrying them as conflicts would hide them.
+  public async Task<bool> TryReplaceWishlistAsync(Guid userId, long expectedVersion, List<UserWishlistItem> wishlist,
+    CancellationToken cancellationToken = default)
   {
+    var filterBuilder = Builders<UserData>.Filter;
+    var versionFilter = expectedVersion == 0
+      // Documents written before the wishlist existed have no version.
+      ? filterBuilder.Or(
+        filterBuilder.Eq(u => u.WishlistVersion, 0),
+        filterBuilder.Exists(UserData.WishlistVersionElement, false))
+      : filterBuilder.Eq(u => u.WishlistVersion, expectedVersion);
+    var filter = filterBuilder.And(filterBuilder.Eq(u => u.Id, userId), versionFilter);
+
+    var now = DateTime.UtcNow;
     var update = Builders<UserData>.Update
-      .Set(u => u.SteamId64, steamId64)
-      .Set(u => u.SteamWishlist, [])
-      .Set(u => u.WishlistSyncedAt, null)
-      .Set(u => u.WishlistSyncStatus, EWishlistSyncStatus.NotSynced);
+      .Set(u => u.Wishlist, wishlist)
+      .Set(u => u.WishlistVersion, expectedVersion + 1)
+      .Set(u => u.UpdatedAt, now)
+      .SetOnInsert(u => u.CreatedAt, now);
 
-    return UpsertAsync(userId, update);
+    try
+    {
+      // With a version that changed, the filter matches nothing and the upsert tries to insert a document with the
+      // same Id, which fails with a duplicate key error.
+      var result = await _collection.UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true },
+        cancellationToken);
+      return result.MatchedCount > 0 || result.UpsertedId is not null;
+    }
+    catch (MongoWriteException ex) when (ex.WriteError.Code == DuplicateKeyErrorCode)
+    {
+      return false;
+    }
   }
 
-  public Task<bool> UnlinkSteamAccountAsync(Guid userId)
+  public Task<bool> HideGameAsync(Guid userId, Guid gameId)
   {
-    var update = Builders<UserData>.Update
-      .Set(u => u.SteamId64, null)
-      .Set(u => u.SteamWishlist, [])
-      .Set(u => u.WishlistSyncedAt, null)
-      .Set(u => u.WishlistSyncStatus, EWishlistSyncStatus.NotSynced);
-
-    return UpsertAsync(userId, update);
+    return UpsertAsync(userId, Builders<UserData>.Update.AddToSet(u => u.HiddenGameIds, gameId));
   }
 
-  public Task<bool> ReplaceWishlistAsync(Guid userId, IEnumerable<WishlistItem> wishlist, EWishlistSyncStatus status)
+  public Task<bool> UnhideGameAsync(Guid userId, Guid gameId)
   {
-    var update = Builders<UserData>.Update
-      .Set(u => u.SteamWishlist, wishlist.ToList())
-      .Set(u => u.WishlistSyncedAt, DateTime.UtcNow)
-      .Set(u => u.WishlistSyncStatus, status);
-
-    return UpsertAsync(userId, update);
-  }
-
-  public Task<bool> SetWishlistSyncStatusAsync(Guid userId, EWishlistSyncStatus status)
-  {
-    var update = Builders<UserData>.Update
-      .Set(u => u.WishlistSyncedAt, DateTime.UtcNow)
-      .Set(u => u.WishlistSyncStatus, status);
-
-    return UpsertAsync(userId, update);
-  }
-
-  public Task<bool> HideGameAsync(Guid userId, long steamAppId)
-  {
-    return UpsertAsync(userId, Builders<UserData>.Update.AddToSet(u => u.HiddenSteamIds, steamAppId));
-  }
-
-  public Task<bool> UnhideGameAsync(Guid userId, long steamAppId)
-  {
-    return UpsertAsync(userId, Builders<UserData>.Update.Pull(u => u.HiddenSteamIds, steamAppId));
+    return UpsertAsync(userId, Builders<UserData>.Update.Pull(u => u.HiddenGameIds, gameId));
   }
 
   public Task<bool> UpdatePreferencesAsync(Guid userId, ECurrency preferredCurrency, string? region)
@@ -72,29 +67,6 @@ public class UserDataRepository : Repository<UserData>, IUserDataRepository
       .Set(u => u.Region, region?.ToUpperInvariant());
 
     return UpsertAsync(userId, update);
-  }
-
-  public async Task<ICollection<UserData>> GetStaleWishlistsAsync(DateTime syncedBefore, int limit)
-  {
-    var filter = Builders<UserData>.Filter.And(
-      Builders<UserData>.Filter.Ne(u => u.SteamId64, null),
-      Builders<UserData>.Filter.Or(
-        Builders<UserData>.Filter.Eq(u => u.WishlistSyncedAt, null),
-        Builders<UserData>.Filter.Lt(u => u.WishlistSyncedAt, syncedBefore)
-      )
-    );
-
-    return await _collection
-      .Find(filter)
-      .SortBy(u => u.WishlistSyncedAt)
-      .Limit(limit)
-      .ToListAsync();
-  }
-
-  public async Task<ICollection<long>> GetDistinctWishlistSteamAppIdsAsync()
-  {
-    var cursor = await _collection.DistinctAsync<long>("steam_wishlist.steam_app_id", Builders<UserData>.Filter.Empty);
-    return await cursor.ToListAsync();
   }
 
   private async Task<bool> UpsertAsync(Guid userId, UpdateDefinition<UserData> update,

@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GamesFinder.Orchestrator.Ingestor\GamesFinder.Orchestrator.Ingestor.csproj" />
+    <ProjectReference Include="..\GamesFinder.Orchestrator.Repositories\GamesFinder.Orchestrator.Repositories.csproj" />
     <ProjectReference Include="..\GamesFinder.Orchestrator.Services\GamesFinder.Orchestrator.Services.csproj" />
   </ItemGroup>
 

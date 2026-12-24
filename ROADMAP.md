@@ -22,6 +22,15 @@ Ideas for later work, without dates or priorities. Code-level details are marked
 - **Genre names from Steam** instead of `Assets/steam-genres.csv`.
 - **Missing descriptions.** `IStoreBrowseService/GetItems` returns no short description for some apps (e.g. Portal); correct such games manually through the frontend.
 
+## Users and integrations
+
+- **Steam linking.** Link a Steam account through Steam OpenID and create the `SteamIntegration`; a link to an account of another user fails on the unique `(platform, external_user_id)` index.
+- **Scheduled wishlist sync.** Fetch the linked wishlists on a schedule (a provider per platform) and pass them to `UserIntegrationService.ApplySyncedWishlistAsync`; pick the stale ones by `wishlist.synced_at`.
+- **Match missing games again.** After the Ingestor stores new games, set `game_id` of the wishlist items that wait for them and update the users' wishlists; needs an index on `wishlist.items.external_app_id`.
+- **Request missing games from the Ingestor.** Publish `refreshApps` for the Steam app ids of `GET Integrations/missingGames`, so wishlists fill the catalog.
+- **Migrate old `UserData` documents.** Convert `hidden_steam_ids` to `hidden_game_ids` and remove `steam_id64`, `steam_wishlist` and the old sync fields, then drop `[BsonIgnoreExtraElements]` from `UserData`.
+- **Other platforms.** A new `EIntegrationPlatform` value with its `UserIntegration` subclass (registered in `BsonKnownTypes`) and game matching in `UserIntegrationService`, e.g. through `game_offers` by `(vendor, vendors_game_id)`; games outside Steam need optional `Game.external_ids` and a nullable `steam_id`. Platform credentials (OAuth tokens) need their own protected storage.
+
 ## Messaging
 
 - **Retry limit in `Consumer<T>`.** The base consumer requeues a failed result forever; drop or dead-letter it after a retry, like the workers do.
