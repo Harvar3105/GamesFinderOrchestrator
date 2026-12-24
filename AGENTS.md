@@ -11,6 +11,13 @@ The project structure is described in [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.m
 - Active development happens in `dev`. Analyze and branch from `dev` unless another branch is named; do not judge the project state by the default branch. Pull requests target `dev`.
 - A question or a review request is read-only: answer it without editing code. Report the bugs you find instead of tagging them.
 
+## Repository scope
+
+- Change code only inside this repository, even when the other project repositories are on the same machine.
+- Other project repositories are read-only. Read their recent changes and latest state on `dev` when the task needs it, e.g. to write matching contracts or correct data models.
+- Read them without touching their working tree: `git fetch origin dev`, then `git log origin/dev` and `git show origin/dev:<path>`. Do not check out, pull, edit or commit there; the working tree may be on another branch or hold unfinished work.
+- When another repository has to change too, describe the required change in the summary instead of making it.
+
 ## Rules
 
 - Write comments, documentation, descriptions and Markdown files in English.
