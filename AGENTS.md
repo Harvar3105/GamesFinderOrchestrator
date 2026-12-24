@@ -11,6 +11,17 @@ The project structure is described in [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.m
 - Active development happens in `dev`. Analyze and branch from `dev` unless another branch is named; do not judge the project state by the default branch. Pull requests target `dev`.
 - A question or a review request is read-only: answer it without editing code. Report the bugs you find instead of tagging them.
 
+## Staged implementation
+
+Applies to every feature that can be split into stages:
+
+1. Before writing code, propose a plan: the stages in order, and for each one its scope and how to check it. Wait until the author approves the plan.
+2. Implement only the current stage and run the checks for it. Every stage must leave the project in a working state.
+3. Stop and summarize what changed. Do not commit: the author reviews and commits the stage. Start the next stage only after that.
+4. If the approved plan has to change, stop and agree on the new plan first.
+
+Implement the whole plan without stopping only when the author explicitly asks for it. Changes too small to split need no plan.
+
 ## Repository scope
 
 - Change code only inside this repository, even when the other project repositories are on the same machine.
