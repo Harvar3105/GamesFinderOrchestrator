@@ -22,6 +22,13 @@ Applies to every feature that can be split into stages:
 
 Implement the whole plan without stopping only when the author explicitly asks for it. Changes too small to split need no plan.
 
+## Writing tests
+
+- Do not write tests right after implementing a feature. First propose the scenarios to the author: what is tested, the input or state, and the expected result. Write the tests only after the author approves the scenarios.
+- Derive the expected results from the intended behavior, not from what the current code returns. If they differ, report it.
+- Cover only the approved scenarios. Propose a new scenario before adding it.
+- Running the existing tests needs no approval.
+
 ## Repository scope
 
 - Change code only inside this repository, even when the other project repositories are on the same machine.
