@@ -123,4 +123,4 @@ The InstantGaming worker is a separate process: `npm run instantgaming` (in dev 
 ## Conventions
 
 - C#: 2-space indentation (tabs in some files), file-scoped namespaces, emoji log prefixes (`💥`, `⚠️`, `✅`).
-- Branches: work happens in `dev`; pull requests target `main`.
+- Branches: work happens in `dev`; pull requests target `dev`.
